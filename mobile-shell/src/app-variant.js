@@ -4,7 +4,7 @@ export function appVariant(snapshot, variant = "production") {
   if (variant === "production") return { ...snapshot };
   return {
     ...snapshot,
-    displayName: `${snapshot.displayName} Dev`,
+    displayName: `Dev · ${snapshot.displayName}`,
     iosBundleId: `${snapshot.iosBundleId}.dev`,
     androidApplicationId: `${snapshot.androidApplicationId}.dev`,
     scheme: `${snapshot.scheme}-dev`,

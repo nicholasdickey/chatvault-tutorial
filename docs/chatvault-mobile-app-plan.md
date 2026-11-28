@@ -1,4 +1,4 @@
-# ChatVault Mobile App Plan
+# Chat Vault by Genisent — Web and Mobile App Plan
 
 Date: November 28, 2026
 
@@ -16,6 +16,52 @@ Current configuration: authenticated Expo owner `nicholasdickey`, verified proje
 Device progress: the signed iPhone app is installed, Developer Mode is enabled, and the development client has connected to Metro through a tunnel. The app reached native sign-in after addressing Clerk's Native API setup. Runtime testing exposed React 19.1.4 versus native renderer 19.1.0. The local package/lockfile now pin React/React DOM 19.1.0 and compatible Clerk Core 2 versions, with a regression test against the actual renderer source. React pinning passed TypeScript, the then-current twelve mobile tests, dependency-tree validation, and the iOS JavaScript export. Native login is now verified. The latest handshake policy fix passes TypeScript and thirteen mobile tests; its on-device retry is pending. The on-device login-to-vault flow is not yet proven.
 
 The Creator Mobile form, admin-scoped settings API, separate `findex_creator_app_mobile_configs` table, and configuration importer are written locally for Stage 3. They are deferred: do not apply migration `0169_creator_app_mobile_configs` or deploy that UI/API as a prerequisite for Stage 1. Use local configuration and the generated local icons for the proof of concept.
+
+## Shared end-user product scope — November 28, 2026
+
+The canonical display name is **Chat Vault by Genisent**. Use “Chat Vault” as the main wordmark and “by Genisent” as the creator attribution. Internal identifiers, existing domains, EAS project, native IDs, connector slugs, and OAuth URLs remain stable unless explicitly migrated. The local mobile display-name/splash sources are corrected for the next native build; previously delivered binaries retain their earlier labels until replaced. Development labels place `Dev ·` first to remain distinguishable when the home-screen label truncates.
+
+The user requires a complete end-user SaaS client **on both the website and installed apps**, not just a vault widget. This is separate from Creator onboarding/admin setup. Mobile should reuse a responsive, authenticated web product shell and the same server-side account, subscription, entitlement, and usage services wherever possible; keep the native shell responsible for device lifecycle, secure session handoff, and native navigation.
+
+| Shared product area | Required behavior |
+| --- | --- |
+| Vault | Preserve the working saved-chat experience and account identity |
+| My account | Profile/session access, sign-out, support and account-management entry points |
+| Subscription and billing | Current plan, status, period/renewal/cancellation state, included allowance, and supported management actions using real Agentsyx end-user services |
+| Usage | Actual consumed/remaining allowance, reset period, and meaningful history; explicitly identify shared creator/org allowances when that is the billing unit |
+| Connect ChatGPT | App-specific setup entry point, eligible connection options, OAuth/provider actions, test instructions, and honest progress/status |
+| Connect Claude | Separate provider-specific setup path with the same identity/progress model |
+| Guided assistance | Optional setup assistant backed by the same maintained instructions and connection checks; a manual step-by-step path must always work |
+
+Suggested app-level navigation: **Vault · Connect · Account**, with subscription/billing and usage under Account. Final layout should fit desktop and mobile without exposing unrelated Agentsyx creator administration or another creator’s subscriptions. The existing native toolbar must not duplicate/conflict with the shared web account navigation. Preserve WebView state on app switches and on return from a provider browser/app.
+
+### Reuse findings and scope boundaries
+
+Read-only source inventory identified the current Agentsyx end-user shell at `/home/nick/monorepo/apps/saas-starter/workflows/user/flows/container.tsx`, `components/subscription/MySubscriptionsCard.tsx` / `ManageMySubscription`, `components/user/Usage.tsx`, `components/user/AppDocsInChrome.tsx`, and `components/user/AppIntegrationsInChrome.tsx`. These are candidates for reuse/adaptation, not proof that the custom-domain Chat Vault surface already exposes them.
+
+Current subscription UI is per creator/organization, and `Usage.tsx` intentionally aggregates usage across creators/apps in its present query. Establish the actual entitlement and ledger scope before adapting these screens: show the relevant Genisent subscription accurately, filter app usage where supported, and clearly label shared allowances. Do not invent app-specific balances or a second billing system. Do not reuse creator-owner billing cards or the placeholder `fakePlans` in `components/cards/user-subscription-plans-card.tsx` as customer account data.
+
+The older `docs/end-user-saas-frontend-architecture.md` describes some components as not implemented even though current source contains them. Audit current routes/services rather than treating that historical document as an implementation-status authority. Integrate the custom-domain product entry point with the existing authenticated end-user shell and ensure role/scope checks remain server enforced; being a Creator App owner must not accidentally show the creator dashboard in the consumer experience.
+
+Subscription/usage views can be shared across surfaces, but enabling purchase, upgrade, cancellation, and payment-management flows in native distribution requires an explicit platform/storefront payment-policy decision and verification before release. Do not blindly embed a web checkout or promise identical purchase controls on all platforms. Implementation status: account/billing code was inspected only; the shared Chat Vault UI and payment behavior remain planned. Reuse the existing pricing and entitlement model unless a change is requested.
+
+### Shared connection setup and optional assistant
+
+Use the Creator App’s configured ChatGPT/MCP connector URLs and verified primary/satellite OAuth configuration; do not ask users to construct connector endpoints. Keep ChatGPT and Claude instructions distinct and verify the current provider UI/account prerequisites against official documentation at implementation time. Audit `AppIntegrationsInChrome` as the initial product surface. Legacy `lib/instructions/upstream-connector/templates.ts` contains older provider steps and user-token-pasting patterns; do not copy those templates unreviewed into the new setup experience.
+
+A guided setup should let the user choose provider/device, check prerequisites, open the appropriate provider page/app, copy only the public connection URL where needed, complete provider-required consent, return/resume, and perform an authenticated test for the same Chat Vault user. Keep login, passwords, OAuth codes/tokens, and payment credentials out of the assistant chat. The user completes provider account login/consent steps; an assistant must not claim it connected an external account solely because it displayed instructions or opened a link.
+
+The optional assistant should explain the next step, answer setup questions from versioned/maintained provider guidance, inspect scoped non-secret setup status through bounded tools, and help retry failures. It must use the same workflow/progress state as the manual guide. Record user-reported completion separately from observed authenticated activity and a verified end-to-end test; connection status must reflect evidence actually available from the provider/server. A fallback guide remains available if the agent is unavailable. The assistant framework/model/tools are not yet selected or implemented.
+
+### Shared product implementation sequence
+
+1. Finish the current Android/native smoke checks without reopening the closed iPhone POC scope.
+2. Audit the selected Creator App routing/context and real end-user subscription/usage APIs, then add the shared responsive product shell to the custom-domain website and mobile WebView. Deliver account, real subscription/usage visibility, and correct authorization first.
+3. Add the shared Connect section and tested ChatGPT/Claude manual wizards, including provider/browser return handling and evidence-based connection status.
+4. Add the optional setup assistant after the manual workflow and scoped checks are reliable; reuse the same instructions, status and tools.
+5. Validate payment-management behavior for the intended store distributions/regions, cross-surface consistency, and supported release behavior before enabling public monetization flows.
+
+Acceptance: web/iPhone/Android show the same authenticated account and authoritative plan/usage information; app context never leaks another organization’s data; guided connections produce a real, correct-user provider test; manual fallback and browser-return behavior work; visible branding reads Chat Vault by Genisent. This shared SaaS/connection work is added product scope, not completed by the native wrapper POC or the splash builds.
 
 ## Creator onboarding model
 

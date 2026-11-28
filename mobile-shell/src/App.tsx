@@ -51,7 +51,7 @@ export default function App() {
 }
 
 function VaultLoading() {
-  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Opening ChatVault">
+  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Opening Chat Vault by Genisent">
     <Image source={require("../assets/splash-lockup.png")} style={styles.lockup} accessible={false} resizeMode="contain" />
     <ActivityIndicator color="#60A5FA" size="small" />
     <Text style={styles.loadingText}>Opening your vault…</Text>

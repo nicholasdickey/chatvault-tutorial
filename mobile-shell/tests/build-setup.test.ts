@@ -90,7 +90,7 @@ describe("cloud build setup", () => {
       assert.equal(dev.scheme, `${config.scheme}-dev`);
       assert.equal(dev.extra.mobile.scheme, dev.scheme);
       assert.equal(dev.extra.mobile.iosBundleId, dev.ios.bundleIdentifier);
-      assert.equal(dev.extra.mobile.displayName, `${config.displayName} Dev`);
+      assert.equal(dev.extra.mobile.displayName, `Dev · ${config.displayName}`);
       assert.equal(dev.extra.eas.projectId, actual.extra.eas.projectId);
       assert.deepEqual(actual.plugins.find((p: unknown[]) => p[0] === "expo-dev-client"), ["expo-dev-client", { addGeneratedScheme: false }]);
       assert.deepEqual(dev.plugins.find((p: unknown[]) => p[0] === "expo-dev-client"), ["expo-dev-client", { addGeneratedScheme: true }]);
