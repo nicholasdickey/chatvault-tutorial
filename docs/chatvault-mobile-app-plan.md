@@ -1,6 +1,7 @@
 # ChatVault Mobile App Plan
 
-Date: November 24, 2026  
+Date: November 28, 2026
+
 Status: Stage 1 iPhone POC complete within user-approved scope; live stale/replayed/wrong-user checks explicitly skipped  
 Systems: Agentsyx Creator app setup (`findex_creator_apps`), Agentsyx web host and MCP gateway, a shared Expo shell installed as ChatVault
 
@@ -388,3 +389,26 @@ The user reports no diagnostic reference after the recovery publication, then co
 Remote inspection confirms staging still points to recovery group `f67abd79-1480-4d63-b377-ac2c93f38314`; the update endpoint serves its iOS manifest for the expected fingerprint. That proves server selection, not device download/launch. The sign-in form does not dismiss the keyboard before submission and places inline errors below its buttons; errors may be obscured, but this is a hypothesis, not a proven cause. A new staging-only diagnostic dismisses the keyboard, displays failures in a native alert, labels connecting state, and adds an App information button showing native version, channel, embedded/downloaded bundle, update ID, and runtime. It also reports a canceled/empty Google flow rather than silently returning. TypeScript and the existing 16 tests pass; the new native UI behavior awaits phone validation. The runtime fingerprint is unchanged. Publication is in progress.
 
 Use an actual iOS force-quit (swipe the app card away), not ordinary app switching, for launch-time OTA checks: warm resume intentionally preserves the WebView and does not necessarily trigger native startup update checks. App information removes the need to provoke password errors simply to identify the loaded bundle. Separately investigate the reported unconfirmed remote revocation; local lock/cache clearing does not independently establish server-side revocation.
+
+### Working checkpoint, separate installs, and splash redesign — November 28, 2026
+
+User authorized a reproducible checkpoint, separate development/staging installs, a splash redesign, and preparation for a physical Android phone. Working source was committed locally as `d14a4e0` (only mobile shell, plan, and EAS upload policy). A private ignored archive under `mobile-shell/.checkpoints/2026-11-28-working-ios-poc.tar.gz` includes that source plus the non-secret app snapshot; SHA256 `fc8673db278b2ccac41222aafe4cece1581afc0d0b665b39e1c1943c59630fbe`. Dependencies, environment files, logs, and signing secrets are excluded. Unrelated tutorial files and monorepo changes were not staged or published.
+
+Development now resolves from `APP_VARIANT=development` to “ChatVault Dev”, `com.genisent.chatvault.dev` on both platforms, and `chatvault-spike-dev` callbacks. Staging/production retain the existing app identity and use `APP_VARIANT=production`. The snapshot is cloned rather than rewritten, extra.mobile reflects the selected native identity, and unknown variants fail. `npm start` selects development; the existing `preview` profile remains a development alias. Release builds disable the generated Expo dev-client scheme to prevent Metro links opening staging. Backend identity, domain, and mobile-user allowlist are unchanged. Provider/native callback setup for the new development identity is not assumed verified.
+
+Dedicated transparent splash assets replace the install-icon tile: iOS has a vault mark/ChatVault/Genisent lockup, Android uses the centered mark for system splash constraints, and React loading uses the matching lockup with progress text. No artificial delay was added, and app-switch WebView preservation remains intact. SVG sources and `npm run assets:splash` regenerate the raster assets. [Visual preview](chatvault-splash-preview.png). Native splash/identity changes require new builds and yield new runtime fingerprints; old installed runtimes must not receive forced incompatible updates.
+
+Validation: TypeScript and 18 tests pass, including private checkpoint upload exclusion, transparent splash corners/dimensions, native identity/scheme isolation, consistent runtime snapshot, release/development scheme registration, and prior auth/navigation/redaction boundaries. iOS and Android JS exports pass; native configuration inspection confirms the splash plugin settings. Transparent PNG metadata is verified (mark 1024×1024, lockup 1200×900). Physical native splash rendering and Android auth are pending. React review covered standalone component structure, image accessibility, loading-state labels, and retaining WebView lifecycle behavior.
+
+Builds queued using remote EAS credentials:
+
+| Target | EAS build | Runtime | Status at preparation |
+| --- | --- | --- | --- |
+| Android staging APK | `95e9714a-8c7a-46a3-ac9d-8c7a247c0600` | `f80a6c38dec57814b1bd1c905fe740a9e386e73d` | Queued; device test pending |
+| iPhone staging, refreshed splash | `2353e507-ad4d-4664-bfab-1f027652a944` | `15488ba9bb1d92024b3b7d8cc01819f8b3017da4` | Queued; replaces the older staging install |
+| Android development APK | `a4bed07e-44d8-4142-920e-f4aa8ad1a9ab` | `eefdf14b049783fb44e87c84248210f1283e2812` | Queued; Metro-based separate install |
+| iPhone development | Signing requires a fresh local Apple login | Computed locally `4385e1744e83058049ce7ede220296933c5337ce` | Existing Apple session expired; user completing local login/build command |
+
+Android signing keystores were generated and retained by EAS; no credentials were added to source. The Apple CLI asked whether the app uses only standard/exempt encryption. Reviewed shell functionality uses system HTTPS/SecureStore and standard authentication rather than custom data encryption, consistent with [Apple guidance](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) and [Expo SecureStore guidance](https://docs.expo.dev/versions/latest/sdk/securestore/); answered yes for the internal development setup. Dynamic config was not automatically rewritten; formal store export-compliance metadata remains a separate release item. No App Store/Google Play submission or production web/OTA deployment occurred in this work.
+
+Forward-looking rollback tests must use App information’s embedded/downloaded flag and actual update ID: the new binary embeds the diagnostic handler, so the presence of a Reference line no longer distinguishes its embedded bundle from OTA. The earlier password-error marker drill only applied to the November 24 binary.

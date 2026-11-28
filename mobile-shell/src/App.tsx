@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Button, Keyboard, Linking, Platform, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as SplashScreen from "expo-splash-screen";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
@@ -12,6 +13,7 @@ import { navigationDecision, parseBridgeMessage, parseHandoff, type Handoff } fr
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
 
 WebBrowser.maybeCompleteAuthSession();
+SplashScreen.setOptions({ fade: true, duration: 250 });
 const config = validateMobileConfig(Constants.expoConfig?.extra?.mobile);
 // Never include query strings, bridge payloads, tickets, or exception objects.
 function documentLocation(raw: string) {
@@ -46,6 +48,14 @@ export default function App() {
   const key = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.clerkPublishableKey;
   if (!key) return <SafeAreaView style={styles.screen}><Text style={styles.text}>Configure Clerk before running this build.</Text></SafeAreaView>;
   return <ClerkProvider publishableKey={key} tokenCache={tokenCache}><MobileApp /></ClerkProvider>;
+}
+
+function VaultLoading() {
+  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Opening ChatVault">
+    <Image source={require("../assets/splash-lockup.png")} style={styles.lockup} accessible={false} resizeMode="contain" />
+    <ActivityIndicator color="#60A5FA" size="small" />
+    <Text style={styles.loadingText}>Opening your vault…</Text>
+  </View>;
 }
 
 function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
@@ -301,7 +311,7 @@ function MobileApp() {
   };
 
   return <SafeAreaView style={styles.screen}>
-    {!isLoaded ? <ActivityIndicator /> : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.text}>{message}</Text> : null}</> : <>
+    {!isLoaded ? <VaultLoading /> : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.text}>{message}</Text> : null}</> : <>
       <View style={styles.toolbar}><Text style={styles.text}>{config.displayName}</Text><Button title="Sign out" onPress={() => void logout()} /></View>
       {sourceUrl && (stage === "handoff" || stage === "content") ? <WebView
         key={`${sessionId}:${attempt}`}
@@ -373,10 +383,10 @@ function MobileApp() {
         onRenderProcessGone={() => setAttempt((value) => value + 1)}
       /> : null}
       {!foreground && stage === "content" ? <View pointerEvents="auto" accessibilityLabel="Vault hidden while app is inactive" style={styles.privacyCover} /> : null}
-      {stage !== "content" ? <View style={styles.panel}>
+      {stage === "error" ? <View style={styles.panel}>
         <Text style={styles.title}>{config.displayName}</Text>
-        {stage === "error" ? <><Text accessibilityRole="alert" style={styles.text}>{message}</Text><Button title="Retry" onPress={() => setAttempt((value) => value + 1)} /></> : <ActivityIndicator />}
-      </View> : null}
+        <Text accessibilityRole="alert" style={styles.text}>{message}</Text><Button title="Retry" onPress={() => setAttempt((value) => value + 1)} />
+      </View> : stage !== "content" ? <VaultLoading /> : null}
     </>}
   </SafeAreaView>;
 }
@@ -384,6 +394,9 @@ function MobileApp() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: config.backgroundColor },
   panel: { flex: 1, justifyContent: "center", gap: 16, padding: 24 },
+  loading: { flex: 1, justifyContent: "center", alignItems: "center", gap: 24, backgroundColor: "#0F172A" },
+  lockup: { width: 280, height: 210 },
+  loadingText: { color: "#94A3B8", fontSize: 14 },
   toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
   title: { color: "white", fontSize: 28, fontWeight: "700" },
   text: { color: "white", padding: 8 },

@@ -7,10 +7,11 @@
   "scripts": {
     "eas": "eas",
     "configure": "node --experimental-strip-types scripts/import-creator-config.ts",
-    "start": "expo start --dev-client",
+    "start": "APP_VARIANT=development expo start --dev-client",
     "start:logged": "script -q -e -f -c \"npm start -- --tunnel --clear\" metro.log",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "APP_VARIANT=development expo run:android",
+    "ios": "APP_VARIANT=development expo run:ios",
+    "assets:splash": "node scripts/generate-splash.mjs",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test --test-isolation=none tests/*.test.ts"
   },

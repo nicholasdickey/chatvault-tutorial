@@ -1,6 +1,6 @@
 # ChatVault mobile authentication spike
 
-This is a private Expo development shell for the [mobile plan](../docs/chatvault-mobile-app-plan.md). It signs in natively, redeems a short-lived ticket in an isolated WebView page, and exposes ChatVault only after the server confirms the web and native identities match. The original POC uses a development client. Standalone staging/store profiles and EAS Update configuration are now available; see [UPDATES.md](UPDATES.md) for build, staging, promotion, and rollback steps. Delivery and rollback still require physical-device verification.
+This is a private Expo development shell for the [mobile plan](../docs/chatvault-mobile-app-plan.md). It signs in natively, redeems a short-lived ticket in an isolated WebView page, and exposes ChatVault only after the server confirms the web and native identities match. The original POC uses a development client. Standalone staging/store profiles and EAS Update configuration are now available; see [UPDATES.md](UPDATES.md) for build, staging, promotion, and rollback steps. The initial staging delivery and embedded rollback were device-confirmed; new native variants/splash screens and Android still require device checks.
 
 The matching web changes are in `/home/nick/monorepo/apps/saas-starter`: `lib/mobile`, `app/api/mobile`, `app/mobile`, and the reserved `mobile` custom-domain route prefix. They must be deployed together to the existing primary and satellite web host before a phone can exercise this flow. The backend was deployed through PRs #1079–#1084 during the iPhone POC. No store submission has occurred.
 
@@ -27,7 +27,7 @@ npm run eas -- login
 # Register the test phone, if not already registered:
 npm run eas -- device:create
 # Start the private iPhone build interactively:
-npm run eas -- build --platform ios --profile preview
+npm run eas -- build --platform ios --profile development
 ```
 
 Enter Apple/Expo credentials directly in the terminal prompts. This preview build is not an App Store submission.
@@ -110,3 +110,11 @@ Scan the newly displayed development-build QR code. Aligning React/Clerk JavaScr
 ## EAS Update and standalone builds
 
 See [UPDATES.md](UPDATES.md) for the staged release workflow. The `preview` profile remains the Metro-based development client. `staging` is an internal standalone build on the staging channel; `production` is a store build on the production channel. Both use the existing ChatVault backend/EAS production environment and native fingerprint compatibility. Updates are isolated by EAS project, channel, platform, and runtime. Configuration alone does not establish successful OTA delivery or rollback. The installed POC binary must be rebuilt to include `expo-updates`.
+
+## Separate development install and refreshed splash
+
+Development (`development`, with `preview` retained as an alias) now uses the name **ChatVault Dev**, native IDs `com.genisent.chatvault.dev`, and the `chatvault-spike-dev` callback scheme. `npm start` and `npm run start:logged` select that variant automatically. Its new iPhone identity requires a separate ad hoc provisioning profile; enter Apple credentials locally if the stored session expired. Register/verify the development callback with the authentication provider before claiming Google sign-in support.
+
+Staging and production keep the existing native identity and backend. Their development-client generated scheme is disabled so Metro links target the development app after the refreshed native builds are installed. The new splash uses dedicated transparent artwork rather than the install-icon tile, with a matching in-app loading view. Android’s system splash uses the mark alone; iOS adds the wordmark. See [preview](../docs/chatvault-splash-preview.png) and [update/build workflow](UPDATES.md). These are native changes requiring the new binaries; a JavaScript OTA cannot update the old splash or native app IDs.
+
+For Android testing, install the **staging APK** directly from its EAS build page. It opens without Metro; no Google Play Developer account is needed for this internal install. The development APK is separate and needs Metro for local coding. Test native email/password login, correct saved chats, app switching, closing/reopening, sign-out, and server-side revocation on the physical phone. Android Google sign-in/provider registration and platform-specific failures must be checked separately.
