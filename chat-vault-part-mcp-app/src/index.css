@@ -1,4 +1,5 @@
 @import "tailwindcss" source(".");
+@custom-variant dark (&:where(.dark, .dark *));
 
 @tailwind base;
 @tailwind components;
@@ -21,7 +22,7 @@
   .overflow-y-scroll {
     scrollbar-color: rgb(0, 0, 0, 0.1) transparent;
 
-    @media (prefers-color-scheme: dark) {
+    &:where(.dark *) {
       scrollbar-color: rgb(255, 255, 255, 0.1) transparent;
     }
   }
@@ -33,7 +34,7 @@
   .overflow-y-auto:hover {
     scrollbar-color: rgb(0, 0, 0, 0.2) transparent;
 
-    @media (prefers-color-scheme: dark) {
+    &:where(.dark *) {
       scrollbar-color: rgb(255, 255, 255, 0.2) transparent;
     }
   }

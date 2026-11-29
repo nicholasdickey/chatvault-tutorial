@@ -129,7 +129,7 @@ function App() {
     }
     return localStorage.getItem("chatvault-debug-enabled") === "true";
   });
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(() => document.documentElement.getAttribute("data-theme") === "dark");
   const [showManualSaveModal, setShowManualSaveModal] = useState(false);
   const [manualSaveTitle, setManualSaveTitle] = useState("");
   const [manualSaveContent, setManualSaveContent] = useState("");
@@ -247,21 +247,13 @@ function App() {
       const root = document.documentElement;
       const theme = root.getAttribute("data-theme");
       const hasDarkClass = root.classList.contains("dark");
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-
-      // Only use dark mode if explicitly set via data-theme or class
-      // Don't use system preference by default (widget should default to light)
-      const isDark = theme === "dark" || hasDarkClass;
+      const isDark = theme === "dark" || (theme !== "light" && hasDarkClass);
 
       setIsDarkMode(isDark);
       addLog("Dark mode check", {
         isDark,
         theme,
         hasDarkClass,
-        prefersDark,
-        note: "Only using explicit theme/class, not system preference",
       });
     };
 
@@ -274,18 +266,7 @@ function App() {
       attributeFilter: ["data-theme", "class"],
     });
 
-    // Watch for system theme changes (but don't use it, just log)
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleSystemThemeChange = () => {
-      addLog("System theme changed", { prefersDark: mediaQuery.matches });
-      // Don't update isDarkMode based on system preference
-    };
-    mediaQuery.addEventListener("change", handleSystemThemeChange);
-
-    return () => {
-      observer.disconnect();
-      mediaQuery.removeEventListener("change", handleSystemThemeChange);
-    };
+    return () => observer.disconnect();
   }, []);
 
   // Listen for host-side Agentsyx logs (forwarded via postMessage from MCP App host)

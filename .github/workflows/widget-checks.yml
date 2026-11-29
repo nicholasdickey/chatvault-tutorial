@@ -1,0 +1,29 @@
+name: MCP widget checks
+on:
+  pull_request:
+    paths: ['chat-vault-part-mcp-app/**', '.github/workflows/widget-checks.yml']
+  push:
+    branches: [main]
+    paths: ['chat-vault-part-mcp-app/**', '.github/workflows/widget-checks.yml']
+jobs:
+  widget:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chat-vault-part-mcp-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: chat-vault-part-mcp-app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm tsc:app
+      - run: pnpm build
+        env:
+          CHATVAULT_TOOL_METADATA_PROFILE: gpt
