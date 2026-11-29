@@ -18,7 +18,7 @@ if (rawProfile !== "gpt" && rawProfile !== "full") {
 const widgetVersion =
   process.env.WIDGET_VERSION?.trim() ||
   process.env.ACTIVE_WIDGET_VERSION?.trim() ||
-  "1.0.17";
+  "1.0.18";
 
 if (!fs.existsSync(mcpAppHtmlPath)) {
   console.error("mcp-app.html not found");

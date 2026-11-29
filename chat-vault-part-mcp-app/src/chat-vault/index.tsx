@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
   MdArrowBack,
@@ -23,6 +23,7 @@ import {
   MdDownload,
 } from "react-icons/md";
 import { app } from "../app-instance.js";
+import { getAppOwnsChrome, subscribeHostSurface } from "../host-surface.js";
 import type {
   Chat,
   UserInfo,
@@ -103,9 +104,7 @@ const addLog = (message: string, data: unknown = null) => {
 };
 
 function App() {
-  // The website host already provides app navigation and account controls.
-  const websiteManagesAccount =
-    app.getHostVersion()?.name.toLowerCase() === "agentsyx";
+  const websiteManagesAccount = useSyncExternalStore(subscribeHostSurface, getAppOwnsChrome, () => false);
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2223,8 +2222,9 @@ function App() {
       }`}
     >
       <div className={showHelp ? "hidden" : "max-w-full relative"}>
-        {/* Toolbar */}
-        <div
+        {/* App shells provide navigation/account chrome; other hosts retain the toolbar. */}
+        {!websiteManagesAccount && <div data-widget-toolbar
+
           className={`flex flex-row items-center justify-between gap-2 py-3 border-b ${
             isDarkMode ? "border-gray-700" : "border-black/5"
           }`}
@@ -2354,7 +2354,7 @@ function App() {
               )}
             </button>
           </div>
-        </div>
+        </div>}
         {/* Delete Confirmation Modal - Centered Overlay */}
         {deleteConfirmation && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 min-h-screen">
