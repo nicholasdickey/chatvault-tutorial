@@ -1,5 +1,7 @@
 import { applyDocumentTheme, type App } from "@modelcontextprotocol/ext-apps";
 
+import { updateHostSurface } from "./host-surface.js";
+
 type Theme = "light" | "dark";
 
 // The host controls presentation, even when its theme differs from the device.
@@ -12,9 +14,10 @@ export function installHostTheme(app: App) {
     applyDocumentTheme(theme);
     document.documentElement.classList.toggle("dark", theme === "dark");
   };
-  const update = (context: { theme?: Theme } | undefined) => {
+  const update = (context: ({ theme?: Theme } & Record<string, unknown>) | undefined) => {
     if (context?.theme === "light" || context?.theme === "dark") hostTheme = context.theme;
     apply();
+    updateHostSurface(context);
   };
   // Register before connect so early host notifications cannot be missed.
   app.onhostcontextchanged = update;
