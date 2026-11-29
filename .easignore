@@ -1,0 +1,24 @@
+# Upload this standalone mobile package, not the sibling tutorial applications.
+/*
+!/mobile-shell
+
+# EAS ignores Git ignore rules when this file is present. Keep dependencies,
+# generated native projects, caches, and all environment files out explicitly.
+**/node_modules
+**/.git
+**/.expo
+**/dist
+**/build
+**/coverage
+**/ios
+**/android
+**/.env*
+**/*.log
+**/*.tsbuildinfo
+
+# This snapshot contains native identity, public URLs, and a publishable Clerk
+# key only. It is intentionally uploaded while remaining ignored by Git.
+!/mobile-shell/mobile-config.json
+
+# Local checkpoint archives are never part of a native build upload.
+**/.checkpoints

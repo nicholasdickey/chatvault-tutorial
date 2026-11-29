@@ -1,0 +1,16 @@
+{
+  "appUuid": "REPLACE_WITH_CREATOR_APP_UUID",
+  "displayName": "Chat Vault by Genisent",
+  "slug": "chatvault-spike",
+  "scheme": "chatvault-spike",
+  "iosBundleId": "REPLACE_WITH_OWNED_BUNDLE_ID",
+  "androidApplicationId": "REPLACE_WITH_OWNED_APPLICATION_ID",
+  "primaryOrigin": "https://www.agentsyx.com",
+  "startUrl": "https://chatvault.genisent.com",
+  "backgroundColor": "#0F172A",
+  "icon": "./assets/install-icon.png",
+  "adaptiveForeground": "./assets/adaptive-foreground.png",
+  "easProjectId": "REPLACE_WITH_CHATVAULT_EAS_PROJECT_UUID",
+  "easOwner": "REPLACE_WITH_EXPO_OWNER",
+  "handshakePaths": []
+}

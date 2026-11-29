@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+.env*
+!.env.example
+mobile-config.json
+
+# Local reproducible snapshots include app-specific public configuration.
+.checkpoints/

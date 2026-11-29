@@ -1,0 +1,23 @@
+name: Mobile shell checks
+on:
+  pull_request:
+    paths: ['mobile-shell/**', '.github/workflows/mobile-shell-checks.yml']
+  push:
+    branches: [main]
+    paths: ['mobile-shell/**', '.github/workflows/mobile-shell-checks.yml']
+jobs:
+  mobile-shell:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile-shell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: mobile-shell/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
