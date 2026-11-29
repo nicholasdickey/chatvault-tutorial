@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, StatusBar, StyleSheet, useColorScheme, Text, TextInput, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
-import { ClerkProvider, useAuth, useOAuth, useSignIn } from "@clerk/clerk-expo";
+import { ClerkProvider, useAuth, useOAuth, useSignIn, useUser } from "@clerk/clerk-expo";
 import { lockNativeCache, tokenCache, unlockNativeCache } from "./token-cache";
 import CookieManager from "@react-native-cookies/cookies";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { validateMobileConfig } from "./config";
 import { navigationDecision, parseBridgeMessage, parseHandoff, type Handoff } from "./policy";
+import { isVaultReady, vaultReadyScript } from "./vault-ready";
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
+import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
+import { surfaceScript } from "./surface";
+import { webSessionLifecycleScript } from "./session-lifecycle";
 
 WebBrowser.maybeCompleteAuthSession();
 SplashScreen.setOptions({ fade: true, duration: 250 });
@@ -45,20 +49,23 @@ async function showAppInformation() {
 }
 
 export default function App() {
+  const styles = mobileStyles(useColorScheme() === "dark" ? "dark" : "light");
   const key = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.clerkPublishableKey;
   if (!key) return <SafeAreaView style={styles.screen}><Text style={styles.text}>Configure Clerk before running this build.</Text></SafeAreaView>;
   return <ClerkProvider publishableKey={key} tokenCache={tokenCache}><MobileApp /></ClerkProvider>;
 }
 
 function VaultLoading() {
-  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Opening Chat Vault by Genisent">
+  const styles = mobileStyles("dark");
+  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel={`Opening ${config.displayName}`}>
     <Image source={require("../assets/splash-lockup.png")} style={styles.lockup} accessible={false} resizeMode="contain" />
-    <ActivityIndicator color="#60A5FA" size="small" />
-    <Text style={styles.loadingText}>Opening your vault…</Text>
+    <View style={styles.loadingProgress}><ActivityIndicator color="#60A5FA" size="small" />
+    <Text style={styles.loadingText}>Opening {config.displayName}…</Text></View>
   </View>;
 }
 
 function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
+  const styles = mobileStyles(useColorScheme() === "dark" ? "dark" : "light");
   const { isLoaded, signIn, setActive } = useSignIn();
   const { startOAuthFlow } = useOAuth({ strategy: "oauth_google" });
   const [email, setEmail] = useState("");
@@ -110,8 +117,8 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     <Text style={styles.title}>{config.displayName}</Text>
     <Text style={styles.text}>Sign in with your existing account.</Text>
     {!isLoaded ? <Text style={styles.text}>Connecting to sign-in…</Text> : null}
-    <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="Email" />
-    <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholder="Password" />
+    <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
+    <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={styles.loadingText.color} placeholder="Password" />
     <Button title="Sign in" disabled={busy || !isLoaded || !email || !password} onPress={() => void login(false)} />
     <Button title="Continue with Google" disabled={busy || !isLoaded} onPress={() => void login(true)} />
     <Button title="App information" onPress={() => { Keyboard.dismiss(); void showAppInformation(); }} />
@@ -121,8 +128,14 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
 }
 
 function MobileApp() {
+  const systemTheme: ColorTheme = useColorScheme() === "dark" ? "dark" : "light";
+  const [webTheme, setWebTheme] = useState<ColorTheme | null>(null);
+  const effectiveTheme = webTheme ?? systemTheme;
+  const styles = mobileStyles(effectiveTheme);
+  const { user } = useUser();
   const { isLoaded, isSignedIn, sessionId, userId, getToken, signOut } = useAuth();
   const [stage, setStage] = useState<"idle" | "handoff" | "content" | "error">("idle");
+  const [vaultReady, setVaultReady] = useState(false);
   const [sourceUrl, setSourceUrl] = useState("");
   const [foreground, setForeground] = useState(AppState.currentState === "active");
   const [attempt, setAttempt] = useState(0);
@@ -138,6 +151,10 @@ function MobileApp() {
   const appStateRef = useRef(AppState.currentState);
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
+
+  useEffect(() => {
+    webview.current?.injectJavaScript(systemThemeScript(systemTheme, config.startUrl));
+  }, [systemTheme, sourceUrl]);
 
   const stop = useCallback(() => {
     generation.current++;
@@ -156,7 +173,7 @@ function MobileApp() {
     if (!isLoaded || !isSignedIn || !sessionId || locallySignedOut) { setStage("idle"); setSourceUrl(""); return; }
     const run = generation.current;
     const controller = new AbortController();
-    setStage("handoff"); setSourceUrl("");
+    setVaultReady(false); setStage("handoff"); setSourceUrl("");
     let step = "cookies";
     trace("handoff-start");
     timer.current = setTimeout(() => { trace("handoff-timeout", { step }); controller.abort(); fail(); }, 15000);
@@ -177,12 +194,19 @@ function MobileApp() {
         });
         if (!response.ok) {
           // Log only the stage/status, never the token or request/response body.
-          console.warn("[ChatVault mobile] Handoff request failed", { stage: "issue", status: response.status });
+          let reason = "unknown";
+          try {
+            const body = await response.json();
+            const known = ["App is not enabled for this spike", "Mobile app domain is not active and verified", "Invalid handoff origin", "Session binding mismatch"];
+            const index = known.indexOf(body.error);
+            if (index >= 0) reason = ["app-not-enabled", "domain-not-ready", "origin-mismatch", "session-mismatch"][index];
+          } catch { /* Never log arbitrary response content. */ }
+          console.warn("[ChatVault mobile] Handoff request failed", { stage: "issue", status: response.status, reason });
           if (run === generation.current) {
             fail(response.status === 404 || response.status === 405
               ? "Mobile access is not ready for this app yet. Setup needs to be completed."
               : response.status === 403
-                ? "This account is not enabled for mobile access."
+                ? "Mobile access could not be verified for this app. Retry or sign out and try again."
                 : response.status === 401
                   ? "Your sign-in could not be verified. Sign out and sign in again."
                   : "Mobile access is temporarily unavailable. Please try again later.");
@@ -236,7 +260,7 @@ function MobileApp() {
   }, [stop, fail]);
 
   const logout = async () => {
-    stop(); setSourceUrl(""); setStage("idle"); setLocallySignedOut(true);
+    stop(); setSourceUrl(""); setStage("idle"); setLocallySignedOut(true); setWebTheme(null);
     try {
       const token = await getTokenRef.current();
       if (token) {
@@ -258,6 +282,14 @@ function MobileApp() {
 
   const receive = (event: WebViewMessageEvent) => {
     if (stage === "content") {
+      const theme = webThemeMessage(event.nativeEvent.data, event.nativeEvent.url, config.startUrl);
+      if (theme) { setWebTheme(theme); return; }
+      if (!vaultReady && isVaultReady(event.nativeEvent.data, event.nativeEvent.url, config.startUrl)) {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+        trace("vault-ready"); setVaultReady(true);
+        return;
+      }
       try {
         const data = JSON.parse(event.nativeEvent.data);
         if (new URL(event.nativeEvent.url).origin === config.startUrl && data.type === "mobile-session-ended" && data.origin === config.startUrl) void logout();
@@ -307,16 +339,17 @@ function MobileApp() {
       if (data.userId !== userId) { trace("completion-identity-mismatch"); fail(); return; }
       trace("handoff-complete");
       stop(); setStage("content"); setSourceUrl(config.startUrl);
+      timer.current = setTimeout(() => { trace("vault-load-timeout"); fail(); }, 30000);
     }
   };
 
-  return <SafeAreaView style={styles.screen}>
-    {!isLoaded ? <VaultLoading /> : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.text}>{message}</Text> : null}</> : <>
-      <View style={styles.toolbar}><Text style={styles.text}>{config.displayName}</Text><Button title="Sign out" onPress={() => void logout()} /></View>
+  return <View style={styles.screen}><StatusBar barStyle={effectiveTheme === "dark" ? "light-content" : "dark-content"} /><SafeAreaView style={styles.screen}>
+    {!isLoaded ? null : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.text}>{message}</Text> : null}</> : <>
       {sourceUrl && (stage === "handoff" || stage === "content") ? <WebView
         key={`${sessionId}:${attempt}`}
         ref={webview}
-        style={stage === "content" ? styles.webview : styles.hidden}
+        style={styles.webview}
+        containerStyle={styles.webview}
         source={{ uri: sourceUrl }}
         // Route every URL through our policy. A restrictive originWhitelist
         // would let RN WebView open unmatched URLs in the system browser first.
@@ -327,7 +360,9 @@ function MobileApp() {
         setSupportMultipleWindows={true}
         allowFileAccess={false}
         mixedContentMode="never"
-        injectedJavaScriptBeforeContentLoaded={`(() => {
+        injectedJavaScriptBeforeContentLoaded={`${surfaceScript(Platform.OS, config.startUrl)}
+${systemThemeScript(systemTheme, config.startUrl)}
+(() => {
           window.addEventListener('load', () => {
             if (!window.Clerk) return;
             const load = window.Clerk.load.bind(window.Clerk);
@@ -352,13 +387,11 @@ function MobileApp() {
         onMessage={receive}
         onLoadStart={(event) => trace("webview-load", documentLocation(event.nativeEvent.url))}
         onLoadEnd={() => {
+          webview.current?.injectJavaScript(surfaceScript(Platform.OS, config.startUrl));
+          webview.current?.injectJavaScript(systemThemeScript(systemTheme, config.startUrl));
           if (stage !== "content") return;
-          webview.current?.injectJavaScript(`(() => {
-            if (location.origin !== ${JSON.stringify(config.startUrl)} || !window.Clerk) return;
-            window.Clerk.addListener(({ session }) => {
-              if (!session) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mobile-session-ended', origin: location.origin }));
-            });
-          })(); true;`);
+          webview.current?.injectJavaScript(vaultReadyScript(config.startUrl, userId ?? ""));
+          webview.current?.injectJavaScript(webSessionLifecycleScript(config.startUrl, userId ?? ""));
         }}
         onShouldStartLoadWithRequest={(request) => {
           if (request.isTopFrame === false) return true;
@@ -385,23 +418,32 @@ function MobileApp() {
       {!foreground && stage === "content" ? <View pointerEvents="auto" accessibilityLabel="Vault hidden while app is inactive" style={styles.privacyCover} /> : null}
       {stage === "error" ? <View style={styles.panel}>
         <Text style={styles.title}>{config.displayName}</Text>
-        <Text accessibilityRole="alert" style={styles.text}>{message}</Text><Button title="Retry" onPress={() => setAttempt((value) => value + 1)} />
-      </View> : stage !== "content" ? <VaultLoading /> : null}
+        <Text accessibilityRole="alert" style={styles.text}>{message}</Text>
+        {user?.primaryEmailAddress?.emailAddress ? <Text style={styles.text}>Signed in as {user.primaryEmailAddress.emailAddress}</Text> : null}
+        <Button title="Retry" onPress={() => setAttempt((value) => value + 1)} />
+        <Button title="Sign out and use another account" onPress={() => void logout()} />
+      </View> : null}
     </>}
-  </SafeAreaView>;
+  </SafeAreaView>
+    {(!isLoaded || (isSignedIn && !locallySignedOut && stage !== "error" && !vaultReady)) ? <VaultLoading /> : null}
+  </View>;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: config.backgroundColor },
+function mobileStyles(theme: ColorTheme) {
+  const dark = theme === "dark";
+  const background = dark ? config.backgroundColor : "#FFFFFF";
+  const foreground = dark ? "#F1F5F9" : "#0F172A";
+  return StyleSheet.create({
+  screen: { flex: 1, backgroundColor: background },
   panel: { flex: 1, justifyContent: "center", gap: 16, padding: 24 },
-  loading: { flex: 1, justifyContent: "center", alignItems: "center", gap: 24, backgroundColor: "#0F172A" },
+  loading: { ...StyleSheet.absoluteFillObject, justifyContent: "center", alignItems: "center", backgroundColor: config.backgroundColor },
+  loadingProgress: { position: "absolute", top: "50%", marginTop: 129, alignItems: "center", gap: 24 },
   lockup: { width: 280, height: 210 },
-  loadingText: { color: "#94A3B8", fontSize: 14 },
-  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
-  title: { color: "white", fontSize: 28, fontWeight: "700" },
-  text: { color: "white", padding: 8 },
-  input: { backgroundColor: "white", padding: 14, borderRadius: 8 },
+  loadingText: { color: dark ? "#94A3B8" : "#64748B", fontSize: 14 },
+  title: { color: foreground, fontSize: 28, fontWeight: "700" },
+  text: { color: foreground, padding: 8 },
+  input: { backgroundColor: dark ? "#1E293B" : "#F1F5F9", color: foreground, padding: 14, borderRadius: 8 },
   webview: { flex: 1 },
-  privacyCover: { ...StyleSheet.absoluteFillObject, backgroundColor: config.backgroundColor },
-  hidden: { position: "absolute", width: 1, height: 1, opacity: 0 },
+  privacyCover: { ...StyleSheet.absoluteFillObject, backgroundColor: background },
 });
+}
