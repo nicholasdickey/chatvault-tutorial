@@ -2550,7 +2550,7 @@ function App() {
                 onClick={selectedChat ? handleBackClick : undefined}
                 title={selectedChat ? "Back to conversations" : undefined}
               >
-                The Chat Vault
+                Chat Vault
               </div>
               <div
                 className={`text-sm ${isDarkMode ? "text-gray-400" : "text-black/60"}`}
