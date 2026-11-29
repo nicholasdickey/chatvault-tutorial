@@ -52,19 +52,11 @@ type ExportStatus = "confirm" | "preparing" | "ready" | "error";
 
 function measureWidgetHeight(): number {
   const root = document.getElementById("chat-vault-root");
-  const rootHeight = root
-    ? Math.max(
-        root.scrollHeight,
-        Math.ceil(root.getBoundingClientRect().height),
-      )
-    : 0;
-  return Math.ceil(
-    Math.max(
-      rootHeight,
-      document.body.scrollHeight,
-      document.documentElement.scrollHeight,
-    ),
-  );
+  // Document scrollHeight can reflect the host's previous iframe height and
+  // prevent shrinking after Help closes. Measure intrinsic widget content.
+  return Math.ceil(root
+    ? Math.max(root.scrollHeight, root.getBoundingClientRect().height)
+    : document.body.getBoundingClientRect().height);
 }
 
 /** Report content height to agentsyx host (MCP Apps size-changed + remeasure trigger). */
@@ -111,6 +103,9 @@ const addLog = (message: string, data: unknown = null) => {
 };
 
 function App() {
+  // The website host already provides app navigation and account controls.
+  const websiteManagesAccount =
+    app.getHostVersion()?.name.toLowerCase() === "agentsyx";
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -182,9 +177,25 @@ function App() {
     expiresAt: string;
   } | null>(null);
 
+  useEffect(() => {
+    const root = document.getElementById("chat-vault-root");
+    if (!root) return;
+    let frame: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => notifyHostSizeChange());
+    });
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   // Tell agentsyx host to resize iframe when layout-affecting state changes
   useLayoutEffect(() => {
-    requestAnimationFrame(() => notifyHostSizeChange());
+    const frame = requestAnimationFrame(() => notifyHostSizeChange());
+    return () => cancelAnimationFrame(frame);
   }, [
     showHelp,
     helpText,
@@ -2230,7 +2241,7 @@ function App() {
           : "bg-white border-black/10 text-black"
       }`}
     >
-      <div className="max-w-full relative">
+      <div className={showHelp ? "hidden" : "max-w-full relative"}>
         {/* Toolbar */}
         <div
           className={`flex flex-row items-center justify-between gap-2 py-3 border-b ${
@@ -2275,17 +2286,25 @@ function App() {
           </div>
           <div className="flex items-center gap-2">
             {userInfo?.userName && !userInfo?.isAnon ? (
-              <button
-                onClick={handleOpenWebsite}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  isDarkMode
-                    ? "text-gray-300 hover:text-gray-200 hover:bg-gray-800"
-                    : "text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-                }`}
-                title="Open on the website"
-              >
-                {userInfo.userName}
-              </button>
+              websiteManagesAccount ? (
+                <span
+                  className={`px-3 py-1.5 text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}
+                >
+                  {userInfo.userName}
+                </span>
+              ) : (
+                <button
+                  onClick={handleOpenWebsite}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                    isDarkMode
+                      ? "text-gray-300 hover:text-gray-200 hover:bg-gray-800"
+                      : "text-gray-700 hover:text-gray-900 hover:bg-gray-100"
+                  }`}
+                  title="Open on the website"
+                >
+                  {userInfo.userName}
+                </button>
+              )
             ) : userInfo?.isAnonymousPlan && userInfo?.portalLink ? (
               <button
                 onClick={handleSignIn}
@@ -2321,17 +2340,19 @@ function App() {
                   {userInfo.remainingSlots}
                 </button>
               )}
-            <button
-              onClick={handleOpenWebsite}
-              className={`p-2 rounded-lg transition-colors ${
-                isDarkMode
-                  ? "hover:bg-gray-800 text-gray-300"
-                  : "hover:bg-gray-100 text-gray-600"
-              }`}
-              title="Open on the website"
-            >
-              <MdOpenInNew className="w-5 h-5" />
-            </button>
+            {!websiteManagesAccount && (
+              <button
+                onClick={handleOpenWebsite}
+                className={`p-2 rounded-lg transition-colors ${
+                  isDarkMode
+                    ? "hover:bg-gray-800 text-gray-300"
+                    : "hover:bg-gray-100 text-gray-600"
+                }`}
+                title="Open on the website"
+              >
+                <MdOpenInNew className="w-5 h-5" />
+              </button>
+            )}
             <button
               onClick={handleFullscreen}
               className={`p-2 rounded-lg transition-colors ${
@@ -4377,10 +4398,10 @@ function App() {
         )}
       </div>
 
-      {/* Help Area - Fixed bottom */}
+      {/* Help replaces the main panel in normal flow so the host can size it. */}
       {showHelp && (
         <div
-          className={`absolute inset-0 z-40 flex flex-col rounded-lg ${
+          className={`relative flex flex-col rounded-lg ${
             isDarkMode ? "bg-gray-900 text-white" : "bg-gray-200 text-black"
           }`}
         >
@@ -4410,7 +4431,7 @@ function App() {
             </button>
           </div>
           <div
-            className="flex-1 min-h-0 px-6 pt-6 relative"
+            className="px-6 py-6 relative"
             style={{ paddingRight: "calc(1.5rem + 8px)" }}
           >
             {helpTextLoading && (
