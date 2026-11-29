@@ -23,6 +23,7 @@ import {
   MdDownload,
 } from "react-icons/md";
 import { app } from "../app-instance.js";
+import { captureListPosition, restoreListPosition, revealChatPosition, type ListPosition } from "./list-position.js";
 import { getAppOwnsChrome, subscribeHostSurface } from "../host-surface.js";
 import type {
   Chat,
@@ -104,11 +105,26 @@ const addLog = (message: string, data: unknown = null) => {
 };
 
 function App() {
-  const websiteManagesAccount = useSyncExternalStore(subscribeHostSurface, getAppOwnsChrome, () => false);
+  const appShellOwnsChrome = useSyncExternalStore(subscribeHostSurface, getAppOwnsChrome, () => false);
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
+  const listPositionRef = useRef<ListPosition | null>(null);
+  const openingChatRef = useRef(false);
+  const restoreListRef = useRef(false);
+  useLayoutEffect(() => {
+    if (selectedChat) {
+      const frame = requestAnimationFrame(() => { void revealChatPosition(app, listPositionRef.current); });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!restoreListRef.current || !listPositionRef.current) return;
+    restoreListRef.current = false;
+    const saved = listPositionRef.current;
+    listPositionRef.current = null;
+    const frame = requestAnimationFrame(() => { void restoreListPosition(app, saved); });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedChat]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -691,7 +707,12 @@ function App() {
     }
   };
 
-  const handleChatClick = (chat: Chat) => {
+  const handleChatClick = async (chat: Chat) => {
+    if (openingChatRef.current) return;
+    openingChatRef.current = true;
+    try { listPositionRef.current = await captureListPosition(app, String(chat.id)); }
+    finally { openingChatRef.current = false; }
+    restoreListRef.current = true;
     addLog("Chat clicked", { title: chat.title });
     setExpandedTurns(new Set());
     setLoadingTurnIds(new Set());
@@ -2224,7 +2245,7 @@ function App() {
     >
       <div className={showHelp ? "hidden" : "max-w-full relative"}>
         {/* App shells provide navigation/account chrome; other hosts retain the toolbar. */}
-        {!websiteManagesAccount && <div data-widget-toolbar
+        {!appShellOwnsChrome && <div data-widget-toolbar
 
           className={`flex flex-row items-center justify-between gap-2 py-3 border-b ${
             isDarkMode ? "border-gray-700" : "border-black/5"
@@ -2239,9 +2260,10 @@ function App() {
                     ? "bg-gray-800 text-white hover:bg-gray-700"
                     : "bg-gray-100 text-black hover:bg-gray-200"
                 }`}
-                title="Back"
+                title="Back to list"
+                data-chat-back
               >
-                <MdArrowBack className="w-5 h-5" />
+                <MdArrowBack className="w-5 h-5" aria-hidden="true" />
               </button>
             ) : (
               <button
@@ -2268,7 +2290,7 @@ function App() {
           </div>
           <div className="flex items-center gap-2">
             {userInfo?.userName && !userInfo?.isAnon ? (
-              websiteManagesAccount ? (
+              appShellOwnsChrome ? (
                 <span
                   className={`px-3 py-1.5 text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}
                 >
@@ -2322,7 +2344,7 @@ function App() {
                   {userInfo.remainingSlots}
                 </button>
               )}
-            {!websiteManagesAccount && (
+            {!appShellOwnsChrome && (
               <button
                 onClick={handleOpenWebsite}
                 className={`p-2 rounded-lg transition-colors ${
@@ -2508,6 +2530,14 @@ function App() {
               </div>
             );
           })()}
+        {selectedChat && appShellOwnsChrome && !showHelp && (
+          <div className="pt-3">
+            <button type="button" onClick={handleBackClick} title="Back to list" data-chat-back
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium ${isDarkMode ? "text-gray-200 hover:bg-gray-800" : "text-gray-700 hover:bg-gray-100"}`}>
+              <MdArrowBack className="h-5 w-5" aria-hidden="true" />Back to list
+            </button>
+          </div>
+        )}
         {/* Header */}
         {!showHelp && (
           <div
@@ -3614,6 +3644,7 @@ function App() {
                       {chats.map((chat) => (
                         <div
                           key={chat.timestamp || chat.id}
+                          data-chat-id={String(chat.id)}
                           className={`w-full flex items-center gap-2 p-4 rounded-lg border transition-colors ${
                             isDarkMode
                               ? "bg-gray-800 border-gray-700"
