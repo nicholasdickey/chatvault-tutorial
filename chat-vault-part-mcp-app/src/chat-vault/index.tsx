@@ -110,11 +110,12 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
+  const detailKey = selectedChat ? String(selectedChat.id) : null;
   const listPositionRef = useRef<ListPosition | null>(null);
   const openingChatRef = useRef(false);
   const restoreListRef = useRef(false);
   useLayoutEffect(() => {
-    if (selectedChat) {
+    if (detailKey !== null) {
       const frame = requestAnimationFrame(() => { void revealChatPosition(app, listPositionRef.current); });
       return () => cancelAnimationFrame(frame);
     }
@@ -124,7 +125,7 @@ function App() {
     listPositionRef.current = null;
     const frame = requestAnimationFrame(() => { void restoreListPosition(app, saved); });
     return () => cancelAnimationFrame(frame);
-  }, [selectedChat]);
+  }, [detailKey]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
