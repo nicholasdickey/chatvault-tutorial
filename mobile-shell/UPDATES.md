@@ -147,3 +147,33 @@ The redesigned splash has dedicated transparent vector/PNG assets. iOS uses the 
 The refreshed native build embeds the current diagnostic handler and App information button. Therefore **Reference text no longer distinguishes embedded versus OTA on that build**. Use App information’s Bundle/Update/Runtime fields for future delivery/rollback tests. The earlier generic-message drill applies only to the November 24 build. Android staging is a directly installable APK and needs no Play Store submission; Android native auth, cookie handoff, app-switch recovery, and sign-out/revocation still require phone evidence.
 
 Fresh native artifacts (November 28): [Android staging](https://expo.dev/accounts/nicholasdickey/projects/chat-vault/builds/95e9714a-8c7a-46a3-ac9d-8c7a247c0600), [iPhone staging](https://expo.dev/accounts/nicholasdickey/projects/chat-vault/builds/2353e507-ad4d-4664-bfab-1f027652a944), and [Android Dev](https://expo.dev/accounts/nicholasdickey/projects/chat-vault/builds/a4bed07e-44d8-4142-920e-f4aa8ad1a9ab) finished successfully. [iPhone Dev](https://expo.dev/accounts/nicholasdickey/projects/chat-vault/builds/9710677f-e95b-42d5-9999-d6d6afa61dc2) also finished after the user completed fresh local Apple authentication. Device tests are still required for the refreshed splash, side-by-side installs, and Android authentication/lifecycle behavior.
+
+## November 29 native toolbar removal
+
+Removed the persistent native app-name/Sign out toolbar. The hosted Web App now
+provides the normal navigation/account controls. Error recovery still offers native
+sign-out. A guarded, delayed-Clerk session listener keeps website sign-out connected
+to the native session even when Clerk is not ready at document load.
+
+Published reviewed JS commit `f52c639` to **staging** on both platforms:
+
+| Platform | Group | Update | Matching installed runtime |
+| --- | --- | --- | --- |
+| iOS | c35ee7c8-a822-4c0c-bf17-f7d4c292e861 | 01a2292e-967e-7b00-be21-4c4364dd5984 | 2c4bde33c9c853fda58c5b66b97a65572d3633a0 |
+| Android | 5074aef8-7a10-45ad-9516-12e65cd536ba | 01a2292f-ab47-7e3b-8654-14b97088a37c | bbab25316460a34c9b38eab0f76c467a2f321ec8 |
+
+Release used the installed canonical native configuration, lockfile and assets in
+an isolated checkout. Fingerprints were generated normally and matched the build
+records; no runtime override. It includes the already-authorized JS readiness,
+account-switching, theme/surface bridge work. The pending generic native splash,
+automatic native appearance config and expo-system-ui dependency remain separate
+for new binaries; this OTA does not introduce an unsupported native module.
+
+Both platforms exported and published successfully; TypeScript and 25 tests pass.
+The normal test command now runs in a dedicated mobile GitHub Actions workflow.
+Expo API readback verifies publication separately from physical-device acceptance.
+A direct automated manifest probe was denied by the CDN's Cloudflare browser-signature
+rule; that probe is not evidence of a device delivery failure or success. Device
+confirmation remains required. Launch online, close fully and reopen to apply;
+a second cycle may be needed. Dev loads the updated workspace source through Metro.
+Production-channel promotion still follows staging device acceptance.
