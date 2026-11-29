@@ -138,6 +138,7 @@ function App() {
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [contentMetadata, setContentMetadata] =
     useState<ContentMetadata | null>(null);
+  const listBusy = loading || searchLoading || paginationLoading;
   // Fail open until the server explicitly enables quota behavior.
   const limitsEnabled = contentMetadata?.config?.limitsEnabled === true;
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
@@ -3594,54 +3595,12 @@ function App() {
               </div>
             ) : (
               // Chat list view
-              <div className="space-y-2 relative pb-4">
-                {loading && chats.length === 0 ? (
+              <div className="relative" data-chat-list>
+                <div className={`space-y-2 pb-4 ${listBusy && chats.length > 0 ? "opacity-30" : ""}`} aria-busy={listBusy}>
+                {chats.length === 0 ? (
                   <div
-                    className={`relative min-h-[240px] rounded-lg ${
-                      isDarkMode ? "bg-gray-800/40" : "bg-gray-50"
-                    }`}
-                  >
-                    <div
-                      className={`absolute inset-0 backdrop-blur-sm rounded-lg flex items-center justify-center z-10 ${
-                        isDarkMode ? "bg-black/50" : "bg-white/70"
-                      }`}
-                    >
-                      <div
-                        className={`px-4 py-2 rounded-lg font-medium ${
-                          isDarkMode
-                            ? "bg-gray-800 text-white"
-                            : "bg-white text-black shadow-lg"
-                        }`}
-                      >
-                        Loading...
-                      </div>
-                    </div>
-                  </div>
-                ) : searchLoading && chats.length === 0 ? (
-                  <div
-                    className={`relative min-h-[240px] rounded-lg ${
-                      isDarkMode ? "bg-gray-800/40" : "bg-gray-50"
-                    }`}
-                  >
-                    <div
-                      className={`absolute inset-0 backdrop-blur-sm rounded-lg flex items-center justify-center z-10 ${
-                        isDarkMode ? "bg-black/50" : "bg-white/70"
-                      }`}
-                    >
-                      <div
-                        className={`px-4 py-2 rounded-lg font-medium ${
-                          isDarkMode
-                            ? "bg-gray-800 text-white"
-                            : "bg-white text-black shadow-lg"
-                        }`}
-                      >
-                        Searching...
-                      </div>
-                    </div>
-                  </div>
-                ) : chats.length === 0 ? (
-                  <div
-                    className={`py-6 text-center ${isDarkMode ? "text-gray-400" : "text-black/60"}`}
+                    aria-hidden={listBusy || undefined}
+                    className={`py-6 text-center ${listBusy ? "invisible" : ""} ${isDarkMode ? "text-gray-400" : "text-black/60"}`}
                   >
                     {isSearching
                       ? `No chats found matching "${searchQuery}"`
@@ -3718,25 +3677,6 @@ function App() {
                           </button>
                         </div>
                       ))}
-                      {/* Loading overlay for pagination/search */}
-                      {(paginationLoading ||
-                        (searchLoading && chats.length > 0)) && (
-                        <div
-                          className={`absolute inset-0 bg-black/30 backdrop-blur-sm rounded-lg flex items-center justify-center z-10 ${
-                            isDarkMode ? "bg-black/50" : "bg-white/70"
-                          }`}
-                        >
-                          <div
-                            className={`px-4 py-2 rounded-lg font-medium ${
-                              isDarkMode
-                                ? "bg-gray-800 text-white"
-                                : "bg-white text-black shadow-lg"
-                            }`}
-                          >
-                            Loading...
-                          </div>
-                        </div>
-                      )}
                     </div>
                     {/* Pagination */}
                     {pagination && pagination.totalPages > 1 && (
@@ -4014,6 +3954,19 @@ function App() {
                       </div>
                     )}
                   </>
+                )}
+                </div>
+                {listBusy && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`absolute inset-0 z-10 flex items-center justify-center ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
+                  >
+                    <span className="flex items-center gap-2 text-sm">
+                      <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      {searchLoading ? "Searching…" : "Loading…"}
+                    </span>
+                  </div>
                 )}
               </div>
             )}
