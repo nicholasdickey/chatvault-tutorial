@@ -177,3 +177,9 @@ rule; that probe is not evidence of a device delivery failure or success. Device
 confirmation remains required. Launch online, close fully and reopen to apply;
 a second cycle may be needed. Dev loads the updated workspace source through Metro.
 Production-channel promotion still follows staging device acceptance.
+
+## Dynamic native social login — December 8, 2026
+
+The native sign-in form now discovers the configured Clerk instance's enabled social login providers from its public environment metadata. Google/Microsoft are not a fixed list; linked-account-only, disabled, hidden and deprecated connections are excluded. Every enabled provider uses the installed SDK's browser-based `useSSO` flow with the app variant's exact `oauth-callback` URL. Email sign-in stays available if discovery fails, with a retry action; the sign-in screen scrolls as the list grows. This does not add native Apple capabilities or complete email registration/recovery.
+
+Validation: TypeScript and 34 native tests pass; Android/iOS Hermes bundles export. Computed staging fingerprints match the installed November 28 build-3 runtimes: iOS `2c4bde33c9c853fda58c5b66b97a65572d3633a0`, Android `bbab25316460a34c9b38eab0f76c467a2f321ec8`. No native dependency, package/lockfile, assets or Expo configuration changes. Publishing and device acceptance must be recorded separately; fingerprint compatibility alone does not prove delivery or real provider sign-in.

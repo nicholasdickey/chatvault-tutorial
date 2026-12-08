@@ -1,4 +1,4 @@
-export type SignInPhase = "storage" | "password" | "google" | "activate";
+export type SignInPhase = "storage" | "password" | "google" | "social" | "activate";
 
 // Provider error messages/metadata can contain submitted identifiers or request
 // details. Return only a constrained machine code and HTTP status, never raw text.
