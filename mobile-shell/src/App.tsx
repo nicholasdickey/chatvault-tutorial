@@ -14,6 +14,7 @@ import { isVaultReady, vaultReadyScript } from "./vault-ready";
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
 import { loadSocialProviders, runSocialSignIn, type SocialProvider } from "./social-providers";
 import { LoginButton } from "./LoginButton";
+import { PasswordField } from "./PasswordField";
 import { EmailSignUp } from "./EmailSignUp";
 import { signUpStep } from "./sign-up";
 import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
@@ -156,7 +157,7 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     <Text style={styles.text}>Sign in with your existing account.</Text>
     {!isLoaded ? <Text style={styles.text}>Connecting to sign-in…</Text> : null}
     <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
-    <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={styles.loadingText.color} placeholder="Password" />
+    <PasswordField label="Password" inputStyle={styles.input} value={password} onChangeText={setPassword} placeholderColor={styles.loadingText.color} placeholder="Password" editable={!busy} />
     <LoginButton label="Sign in" primary disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
     {socialOptions(false)}
     <Button title="New here? Create account" disabled={busy || !signUpLoaded} onPress={() => { setPassword(""); setError(""); setRegistering(true); }} />

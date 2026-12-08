@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Button, Keyboard, ScrollView, Text, TextInput, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSignUp } from "@clerk/clerk-expo";
+import { PasswordField } from "./PasswordField";
 import { LoginButton } from "./LoginButton";
 import { unlockNativeCache } from "./token-cache";
 import { activateVerifiedSignUp, describeSignUpError, signUpStep, type SignUpAttempt, type SignUpPhase } from "./sign-up";
@@ -100,8 +101,8 @@ export function EmailSignUp({ displayName, styles, mutedColor, onBack, onAuthent
     {!isLoaded && <Text style={styles.text}>Connecting to account setup…</Text>}
     {stage === "form" ? <>
       <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!pending} placeholderTextColor={mutedColor} placeholder="Email" />
-      <TextInput accessibilityLabel="New password" style={styles.input} autoCapitalize="none" autoComplete="new-password" secureTextEntry value={password} onChangeText={setPassword} editable={!pending} placeholderTextColor={mutedColor} placeholder="Password" />
-      <TextInput accessibilityLabel="Confirm password" style={styles.input} autoCapitalize="none" autoComplete="new-password" secureTextEntry value={confirmation} onChangeText={setConfirmation} editable={!pending} placeholderTextColor={mutedColor} placeholder="Confirm password" />
+      <PasswordField label="New password" inputStyle={styles.input} newPassword value={password} onChangeText={setPassword} editable={!pending} placeholderColor={mutedColor} placeholder="Password" />
+      <PasswordField label="Confirm password" inputStyle={styles.input} newPassword value={confirmation} onChangeText={setConfirmation} editable={!pending} placeholderColor={mutedColor} placeholder="Confirm password" />
       <Text style={styles.text}>Use a strong, unique password. We’ll email you a code to verify your address.</Text>
       <LoginButton label="Create account" primary disabled={pending || !isLoaded || !email.trim() || !password || !confirmation} onPress={() => void run("create")} />
       {socialOptions(pending)}
