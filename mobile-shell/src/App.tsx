@@ -15,6 +15,8 @@ import { describeSignInError, type SignInPhase } from "./sign-in-error";
 import { loadSocialProviders, runSocialSignIn, type SocialProvider } from "./social-providers";
 import { LoginButton } from "./LoginButton";
 import { PasswordField } from "./PasswordField";
+import { PasswordRecovery } from "./PasswordRecovery";
+import { canResumePasswordRecovery } from "./password-recovery";
 import { EmailSignUp } from "./EmailSignUp";
 import { canResumeEmailRegistration } from "./sign-up";
 import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
@@ -75,13 +77,14 @@ function SignIn({ onAuthenticated, onBegin }: { onAuthenticated(): void; onBegin
   const { isLoaded, signIn, setActive } = useSignIn();
   const { startSSOFlow } = useSSO();
   const { isLoaded: signUpLoaded, signUp: pendingSignUp } = useSignUp();
-  const [registering, setRegistering] = useState(false);
+  const [authView, setAuthView] = useState<"signin" | "signup" | "recovery">("signin");
   const resumeChecked = useRef(false);
   useEffect(() => {
-    if (!signUpLoaded || resumeChecked.current) return;
+    if (!isLoaded || !signUpLoaded || resumeChecked.current) return;
     resumeChecked.current = true;
-    if (canResumeEmailRegistration(pendingSignUp)) { onBegin(); setRegistering(true); }
-  }, [signUpLoaded, pendingSignUp, onBegin]);
+    if (canResumePasswordRecovery(signIn)) { onBegin(); setAuthView("recovery"); }
+    else if (canResumeEmailRegistration(pendingSignUp)) { onBegin(); setAuthView("signup"); }
+  }, [isLoaded, signIn, signUpLoaded, pendingSignUp, onBegin]);
   const [providers, setProviders] = useState<SocialProvider[]>([]);
   const [providerStatus, setProviderStatus] = useState<"loading" | "ready" | "error">("loading");
   const [providerAttempt, setProviderAttempt] = useState(0);
@@ -151,7 +154,8 @@ function SignIn({ onAuthenticated, onBegin }: { onAuthenticated(): void; onBegin
     </> : null}
     {providers.map(provider => <LoginButton key={provider.strategy} label={`Continue with ${provider.name}`} provider={provider} disabled={blocked || busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
   </>;
-  if (registering) return <EmailSignUp displayName={config.displayName} styles={styles} mutedColor={styles.loadingText.color} externalBusy={busy} socialOptions={socialOptions} onAuthenticated={onAuthenticated} onBack={() => { setPassword(""); setError(""); setRegistering(false); }} />;
+  if (authView === "recovery") return <PasswordRecovery displayName={config.displayName} styles={styles} mutedColor={styles.loadingText.color} initialEmail={email} onAuthenticated={onAuthenticated} onBack={value => { setEmail(value); setPassword(""); setError(""); setAuthView("signin"); }} />;
+  if (authView === "signup") return <EmailSignUp displayName={config.displayName} styles={styles} mutedColor={styles.loadingText.color} externalBusy={busy} socialOptions={socialOptions} onAuthenticated={onAuthenticated} onBack={() => { setPassword(""); setError(""); setAuthView("signin"); }} />;
   return <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.panel, { flexGrow: 1, justifyContent: "center" }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
     <Text style={styles.title}>{config.displayName}</Text>
     <Text style={styles.text}>Sign in with your existing account.</Text>
@@ -159,8 +163,9 @@ function SignIn({ onAuthenticated, onBegin }: { onAuthenticated(): void; onBegin
     <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
     <PasswordField label="Password" inputStyle={styles.input} value={password} onChangeText={setPassword} placeholderColor={styles.loadingText.color} placeholder="Password" editable={!busy} />
     <LoginButton label="Sign in" primary disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
+    <Button title="Forgot password?" disabled={busy || !isLoaded} onPress={() => { onBegin(); setPassword(""); setError(""); setAuthView("recovery"); }} />
     {socialOptions(false)}
-    <Button title="New here? Create account" disabled={busy || !signUpLoaded} onPress={() => { onBegin(); setPassword(""); setError(""); setRegistering(true); }} />
+    <Button title="New here? Create account" disabled={busy || !signUpLoaded} onPress={() => { onBegin(); setPassword(""); setError(""); setAuthView("signup"); }} />
     <Button title="App information" onPress={() => { Keyboard.dismiss(); void showAppInformation(); }} />
     {busy ? <ActivityIndicator /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
