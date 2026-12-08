@@ -192,3 +192,7 @@ Login uses a filled primary email action and rounded social buttons with provide
 ## Native email registration — December 8, 2026
 
 Added Create account, email verification/resend, password confirmation, safe error references, pending-attempt continuation and verified-session activation using the installed Clerk SDK. Dev source updated. TypeScript/39 tests and actual-component browser fixture pass; physical delivery/vault/entitlement acceptance remains open. See SIGN-UP.md for scope, limitations and staging fingerprint considerations. No account identity or billing model changed.
+
+## December 8, 2026 — native password recovery
+
+Added in-app email-code password recovery, password confirmation/visibility, explicit other-session sign-out choice, and required MFA handling. See [PASSWORD-RECOVERY.md](PASSWORD-RECOVERY.md) for protocol, validation, and pending device acceptance.
