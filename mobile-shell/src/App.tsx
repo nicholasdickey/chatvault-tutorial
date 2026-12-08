@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, StatusBar, StyleSheet, useColorScheme, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, useColorScheme, Text, TextInput, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
-import { ClerkProvider, useAuth, useOAuth, useSignIn, useUser } from "@clerk/clerk-expo";
+import { ClerkProvider, useAuth, useSSO, useSignIn, useUser } from "@clerk/clerk-expo";
 import { lockNativeCache, tokenCache, unlockNativeCache } from "./token-cache";
 import CookieManager from "@react-native-cookies/cookies";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -12,6 +12,7 @@ import { validateMobileConfig } from "./config";
 import { navigationDecision, parseBridgeMessage, parseHandoff, type Handoff } from "./policy";
 import { isVaultReady, vaultReadyScript } from "./vault-ready";
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
+import { loadSocialProviders, runSocialSignIn, type SocialProvider } from "./social-providers";
 import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
 import { surfaceScript } from "./surface";
 import { webSessionLifecycleScript } from "./session-lifecycle";
@@ -19,6 +20,7 @@ import { webSessionLifecycleScript } from "./session-lifecycle";
 WebBrowser.maybeCompleteAuthSession();
 SplashScreen.setOptions({ fade: true, duration: 250 });
 const config = validateMobileConfig(Constants.expoConfig?.extra?.mobile);
+const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.clerkPublishableKey;
 // Never include query strings, bridge payloads, tickets, or exception objects.
 function documentLocation(raw: string) {
   try { const url = new URL(raw); return { origin: url.origin, path: url.pathname.replace(/sess_[A-Za-z0-9]+/g, "[session]") }; }
@@ -50,7 +52,7 @@ async function showAppInformation() {
 
 export default function App() {
   const styles = mobileStyles(useColorScheme() === "dark" ? "dark" : "light");
-  const key = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.clerkPublishableKey;
+  const key = clerkPublishableKey;
   if (!key) return <SafeAreaView style={styles.screen}><Text style={styles.text}>Configure Clerk before running this build.</Text></SafeAreaView>;
   return <ClerkProvider publishableKey={key} tokenCache={tokenCache}><MobileApp /></ClerkProvider>;
 }
@@ -67,7 +69,21 @@ function VaultLoading() {
 function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
   const styles = mobileStyles(useColorScheme() === "dark" ? "dark" : "light");
   const { isLoaded, signIn, setActive } = useSignIn();
-  const { startOAuthFlow } = useOAuth({ strategy: "oauth_google" });
+  const { startSSOFlow } = useSSO();
+  const [providers, setProviders] = useState<SocialProvider[]>([]);
+  const [providerStatus, setProviderStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [providerAttempt, setProviderAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let mounted = true;
+    const timer = setTimeout(() => controller.abort(), 8000);
+    setProviderStatus("loading");
+    void loadSocialProviders(clerkPublishableKey || "", controller.signal)
+      .then(items => { if (mounted) { setProviders(items); setProviderStatus("ready"); } })
+      .catch(() => { if (mounted) { setProviders([]); setProviderStatus("error"); } })
+      .finally(() => clearTimeout(timer));
+    return () => { mounted = false; clearTimeout(timer); controller.abort(); };
+  }, [providerAttempt]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,29 +93,30 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     setError(message);
     Alert.alert("Unable to sign in", message);
   };
-  const login = async (google: boolean) => {
+  const login = async (provider?: SocialProvider) => {
     if (!isLoaded || busy) return;
     Keyboard.dismiss();
     setBusy(true); setError("");
     let phase: SignInPhase = "storage";
     try {
       await unlockNativeCache();
-      if (google) {
-        phase = "google";
-        const result = await startOAuthFlow({ redirectUrl: AuthSession.makeRedirectUri({ scheme: config.scheme, path: "oauth-callback" }) });
-        if (result.createdSessionId && result.setActive) {
-          phase = "activate";
-          await result.setActive({ session: result.createdSessionId });
-          onAuthenticated();
-        } else {
-          showError("Google sign-in was canceled or did not create a session. Please try again.");
-        }
+      if (provider) {
+        phase = "social";
+        const result = await runSocialSignIn(
+          provider.strategy,
+          AuthSession.makeRedirectUri({ scheme: config.scheme, path: "oauth-callback" }),
+          startSSOFlow,
+          () => { phase = "activate"; },
+        );
+        if (result === "complete") onAuthenticated();
+        else if (result === "cancelled") showError(`${provider.name} sign-in was canceled. Please try again.`);
+        else showError(`${provider.name} sign-in needs another step or did not create a session. Complete account setup on the website, then retry.`);
       } else {
         phase = "password";
         const result = await signIn.create({ identifier: email.trim(), password });
         setPassword("");
         if (result.status !== "complete" || !result.createdSessionId) {
-          showError("This account requires another verification step. Use Google or complete sign-in on the website for this spike.");
+          showError("This account requires another verification step. Complete sign-in on the website, then retry.");
           return;
         }
         phase = "activate";
@@ -113,18 +130,23 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     }
     finally { setPassword(""); setBusy(false); }
   };
-  return <View style={styles.panel}>
+  return <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.panel, { flexGrow: 1, justifyContent: "center" }]} keyboardShouldPersistTaps="handled">
     <Text style={styles.title}>{config.displayName}</Text>
     <Text style={styles.text}>Sign in with your existing account.</Text>
     {!isLoaded ? <Text style={styles.text}>Connecting to sign-in…</Text> : null}
     <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
     <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={styles.loadingText.color} placeholder="Password" />
-    <Button title="Sign in" disabled={busy || !isLoaded || !email || !password} onPress={() => void login(false)} />
-    <Button title="Continue with Google" disabled={busy || !isLoaded} onPress={() => void login(true)} />
+    <Button title="Sign in" disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
+    {providerStatus === "loading" ? <Text style={styles.text}>Loading sign-in options…</Text> : null}
+    {providerStatus === "error" ? <>
+      <Text style={styles.text}>Other sign-in options are temporarily unavailable. You can still sign in with email.</Text>
+      <Button title="Retry sign-in options" disabled={busy} onPress={() => setProviderAttempt(value => value + 1)} />
+    </> : null}
+    {providers.map(provider => <Button key={provider.strategy} title={`Continue with ${provider.name}`} disabled={busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
     <Button title="App information" onPress={() => { Keyboard.dismiss(); void showAppInformation(); }} />
     {busy ? <ActivityIndicator /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
-  </View>;
+  </ScrollView>;
 }
 
 function MobileApp() {
