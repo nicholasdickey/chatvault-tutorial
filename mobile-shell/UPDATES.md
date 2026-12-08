@@ -187,3 +187,8 @@ Validation: TypeScript and 34 native tests pass; Android/iOS Hermes bundles expo
 ## Native login button polish — December 8, 2026
 
 Login uses a filled primary email action and rounded social buttons with provider artwork, centered labels, pressed/disabled feedback and accessible touch targets. Enabled providers still come from Clerk. Google/Microsoft PNG artwork is embedded locally for reliable offline display; other providers use validated HTTPS metadata artwork with an initial fallback on missing/failed images. No native dependencies/config/assets or authentication behavior change. Browser review uses the actual LoginButton with a React Native DOM adapter (not physical-device proof). TypeScript and 35 native tests pass; native iOS/Android exports pass. Staging publication and phone visual acceptance are recorded separately.
+
+
+## Native email registration — December 8, 2026
+
+Added Create account, email verification/resend, password confirmation, safe error references, pending-attempt continuation and verified-session activation using the installed Clerk SDK. Dev source updated. TypeScript/39 tests and actual-component browser fixture pass; physical delivery/vault/entitlement acceptance remains open. See SIGN-UP.md for scope, limitations and staging fingerprint considerations. No account identity or billing model changed.

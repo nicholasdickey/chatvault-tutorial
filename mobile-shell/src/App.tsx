@@ -4,7 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
-import { ClerkProvider, useAuth, useSSO, useSignIn, useUser } from "@clerk/clerk-expo";
+import { ClerkProvider, useAuth, useSSO, useSignIn, useSignUp, useUser } from "@clerk/clerk-expo";
 import { lockNativeCache, tokenCache, unlockNativeCache } from "./token-cache";
 import CookieManager from "@react-native-cookies/cookies";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -14,6 +14,8 @@ import { isVaultReady, vaultReadyScript } from "./vault-ready";
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
 import { loadSocialProviders, runSocialSignIn, type SocialProvider } from "./social-providers";
 import { LoginButton } from "./LoginButton";
+import { EmailSignUp } from "./EmailSignUp";
+import { signUpStep } from "./sign-up";
 import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
 import { surfaceScript } from "./surface";
 import { webSessionLifecycleScript } from "./session-lifecycle";
@@ -71,6 +73,15 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
   const styles = mobileStyles(useColorScheme() === "dark" ? "dark" : "light");
   const { isLoaded, signIn, setActive } = useSignIn();
   const { startSSOFlow } = useSSO();
+  const { isLoaded: signUpLoaded, signUp: pendingSignUp } = useSignUp();
+  const [registering, setRegistering] = useState(false);
+  const resumeChecked = useRef(false);
+  useEffect(() => {
+    if (!signUpLoaded || resumeChecked.current) return;
+    resumeChecked.current = true;
+    const step = signUpStep(pendingSignUp);
+    if (step === "verify") setRegistering(true);
+  }, [signUpLoaded, pendingSignUp]);
   const [providers, setProviders] = useState<SocialProvider[]>([]);
   const [providerStatus, setProviderStatus] = useState<"loading" | "ready" | "error">("loading");
   const [providerAttempt, setProviderAttempt] = useState(0);
@@ -131,6 +142,15 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     }
     finally { setPassword(""); setBusy(false); }
   };
+  const socialOptions = (blocked: boolean) => <>
+    {providerStatus === "loading" ? <Text style={styles.text}>Loading sign-in options…</Text> : null}
+    {providerStatus === "error" ? <>
+      <Text style={styles.text}>Other sign-in options are temporarily unavailable. Continue with email or retry.</Text>
+      <Button title="Retry sign-in options" disabled={blocked || busy} onPress={() => setProviderAttempt(value => value + 1)} />
+    </> : null}
+    {providers.map(provider => <LoginButton key={provider.strategy} label={`Continue with ${provider.name}`} provider={provider} disabled={blocked || busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
+  </>;
+  if (registering) return <EmailSignUp displayName={config.displayName} styles={styles} mutedColor={styles.loadingText.color} externalBusy={busy} socialOptions={socialOptions} onAuthenticated={onAuthenticated} onBack={() => { setPassword(""); setError(""); setRegistering(false); }} openWebsite={() => { void Linking.openURL(config.startUrl).catch(() => Alert.alert("Unable to open website", "Open the app’s website in your browser to finish account setup.")); }} />;
   return <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.panel, { flexGrow: 1, justifyContent: "center" }]} keyboardShouldPersistTaps="handled">
     <Text style={styles.title}>{config.displayName}</Text>
     <Text style={styles.text}>Sign in with your existing account.</Text>
@@ -138,12 +158,8 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
     <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={styles.loadingText.color} placeholder="Password" />
     <LoginButton label="Sign in" primary disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
-    {providerStatus === "loading" ? <Text style={styles.text}>Loading sign-in options…</Text> : null}
-    {providerStatus === "error" ? <>
-      <Text style={styles.text}>Other sign-in options are temporarily unavailable. You can still sign in with email.</Text>
-      <Button title="Retry sign-in options" disabled={busy} onPress={() => setProviderAttempt(value => value + 1)} />
-    </> : null}
-    {providers.map(provider => <LoginButton key={provider.strategy} label={`Continue with ${provider.name}`} provider={provider} disabled={busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
+    {socialOptions(false)}
+    <Button title="New here? Create account" disabled={busy || !signUpLoaded} onPress={() => { setPassword(""); setError(""); setRegistering(true); }} />
     <Button title="App information" onPress={() => { Keyboard.dismiss(); void showAppInformation(); }} />
     {busy ? <ActivityIndicator /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
