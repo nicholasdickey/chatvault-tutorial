@@ -62,7 +62,12 @@ export function EmailSignUp({ displayName, styles, mutedColor, onBack, onAuthent
           if (await activateVerifiedSignUp(attempt, setActive)) onAuthenticated();
         } else if (step === "verify") setStage("verify");
         else if (step === "expired") { setStage("form"); setCode(""); setError("This sign-up attempt expired. Enter your details to start again."); }
-        else { setStage("unsupported"); setError("Account setup needs another step required by the sign-in service. Finish setup on the website, then return to sign in."); }
+        else {
+          const fields = [...attempt.missingFields, ...attempt.unverifiedFields].filter(field => /^[a-z_]{1,40}$/.test(field));
+          const status = /^[a-z_]{1,40}$/.test(attempt.status || "") ? attempt.status : "unknown";
+          console.info("[ChatVault mobile] sign-up-requirements", { status, fields, hasPassword: attempt.hasPassword, emailVerified: attempt.verifications.emailAddress?.status === "verified", hasSession: !!attempt.createdSessionId });
+          setStage("unsupported"); setError(`Account setup needs another step. Reference: signup_requirements/${status}/${fields.join(",") || "unknown"}. You can finish setup on the website, then return to sign in.`);
+        }
         return step;
       };
       if (action === "create") {

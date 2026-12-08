@@ -12,7 +12,7 @@ export interface SignUpAttempt {
 export function signUpStep(attempt: SignUpAttempt, now = Date.now()): "complete" | "verify" | "unsupported" | "expired" {
   if (attempt.status === "complete" && attempt.createdSessionId && attempt.missingFields.length === 0 && attempt.unverifiedFields.length === 0 && attempt.verifications.emailAddress?.status === "verified") return "complete";
   if (attempt.abandonAt && attempt.abandonAt <= now) return "expired";
-  if (attempt.status === "missing_requirements" && attempt.emailAddress && attempt.hasPassword && attempt.missingFields.length === 0 && attempt.unverifiedFields.length === 1 && attempt.unverifiedFields[0] === "email_address") return "verify";
+  if (attempt.status === "missing_requirements" && attempt.emailAddress && attempt.hasPassword && attempt.verifications.emailAddress?.status !== "verified" && attempt.missingFields.every(field => field === "email_address" || field === "email_address_or_phone_number") && attempt.unverifiedFields.every(field => field === "email_address")) return "verify";
   return "unsupported";
 }
 export async function activateVerifiedSignUp(attempt: SignUpAttempt, activate: (params: { session: string }) => Promise<unknown>) {

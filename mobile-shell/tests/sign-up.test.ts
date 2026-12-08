@@ -34,3 +34,16 @@ test("registration errors are actionable and never expose provider payloads", ()
   assert.equal(describeSignUpError({ errors: [{ code: "secret@example.test" }] }, "create").code, "unknown");
   assert.equal(describeSignUpError({ status: 200 }, "create").status, null);
 });
+
+test("email-only pending requirements can proceed to verification without activating a session", async () => {
+  const attempt = { ...pending, missingFields: ["email_address"] };
+  assert.equal(signUpStep(attempt), "verify");
+  let activated = false;
+  assert.equal(await activateVerifiedSignUp(attempt, async () => { activated = true; }), false);
+  assert.equal(activated, false);
+});
+
+test("email verification can be prepared before Clerk populates the unverified field list", () => {
+  assert.equal(signUpStep({ ...pending, unverifiedFields: [], verifications: { emailAddress: null } }), "verify");
+  assert.equal(signUpStep({ ...pending, missingFields: ["email_address_or_phone_number"] }), "verify");
+});
