@@ -18,6 +18,16 @@ describe("native social login", () => {
     assert.deepEqual(socialProvidersFromEnvironment({ user_settings: { social: {} } }), []);
     assert.throws(() => socialProvidersFromEnvironment({}));
   });
+  it("projects HTTPS provider artwork and ignores unsafe or malformed URLs", () => {
+    const providers = socialProvidersFromEnvironment({ user_settings: { social: {
+      oauth_google: item("Google", { logo_url: "https://img.clerk.com/static/google.png" }),
+      oauth_microsoft: item("Microsoft", { logo_url: "javascript:alert(1)" }),
+      oauth_apple: item("Apple", { logo_url: "https://user:secret@example.com/icon.png" }),
+      oauth_example: item("Example", { logo_url: "not a url" }),
+    } } });
+    assert.equal(providers[0].logoUrl, "https://img.clerk.com/static/google.png");
+    assert.ok(providers.slice(1).every(provider => provider.logoUrl === undefined));
+  });
   it("uses the configured public Clerk instance with an abortable request and no credentials", async () => {
     assert.equal(socialEnvironmentUrl(key), "https://clerk.example.com/v1/environment");
     assert.throws(() => socialEnvironmentUrl("bad-key"));

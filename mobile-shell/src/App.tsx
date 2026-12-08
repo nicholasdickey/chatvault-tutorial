@@ -13,6 +13,7 @@ import { navigationDecision, parseBridgeMessage, parseHandoff, type Handoff } fr
 import { isVaultReady, vaultReadyScript } from "./vault-ready";
 import { describeSignInError, type SignInPhase } from "./sign-in-error";
 import { loadSocialProviders, runSocialSignIn, type SocialProvider } from "./social-providers";
+import { LoginButton } from "./LoginButton";
 import { systemThemeScript, webThemeMessage, type ColorTheme } from "./theme";
 import { surfaceScript } from "./surface";
 import { webSessionLifecycleScript } from "./session-lifecycle";
@@ -136,13 +137,13 @@ function SignIn({ onAuthenticated }: { onAuthenticated(): void }) {
     {!isLoaded ? <Text style={styles.text}>Connecting to sign-in…</Text> : null}
     <TextInput accessibilityLabel="Email" style={styles.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholderTextColor={styles.loadingText.color} placeholder="Email" />
     <TextInput accessibilityLabel="Password" style={styles.input} autoCapitalize="none" autoComplete="current-password" secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={styles.loadingText.color} placeholder="Password" />
-    <Button title="Sign in" disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
+    <LoginButton label="Sign in" primary disabled={busy || !isLoaded || !email || !password} onPress={() => void login()} />
     {providerStatus === "loading" ? <Text style={styles.text}>Loading sign-in options…</Text> : null}
     {providerStatus === "error" ? <>
       <Text style={styles.text}>Other sign-in options are temporarily unavailable. You can still sign in with email.</Text>
       <Button title="Retry sign-in options" disabled={busy} onPress={() => setProviderAttempt(value => value + 1)} />
     </> : null}
-    {providers.map(provider => <Button key={provider.strategy} title={`Continue with ${provider.name}`} disabled={busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
+    {providers.map(provider => <LoginButton key={provider.strategy} label={`Continue with ${provider.name}`} provider={provider} disabled={busy || !isLoaded || providerStatus !== "ready"} onPress={() => void login(provider)} />)}
     <Button title="App information" onPress={() => { Keyboard.dismiss(); void showAppInformation(); }} />
     {busy ? <ActivityIndicator /> : null}
     {error ? <Text accessibilityRole="alert" style={styles.text}>{error}</Text> : null}
