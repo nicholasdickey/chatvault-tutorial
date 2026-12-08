@@ -8,6 +8,7 @@
     "eas": "eas",
     "configure": "node --experimental-strip-types scripts/import-creator-config.ts",
     "start": "APP_VARIANT=development expo start --dev-client",
+    "start:stable": "node scripts/start-stable-dev.mjs",
     "start:logged": "script -q -e -f -c \"npm start -- --tunnel --clear\" metro.log",
     "android": "APP_VARIANT=development expo run:android",
     "ios": "APP_VARIANT=development expo run:ios",
