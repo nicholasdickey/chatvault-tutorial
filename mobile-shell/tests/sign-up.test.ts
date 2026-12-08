@@ -47,3 +47,55 @@ test("email verification can be prepared before Clerk populates the unverified f
   assert.equal(signUpStep({ ...pending, unverifiedFields: [], verifications: { emailAddress: null } }), "verify");
   assert.equal(signUpStep({ ...pending, missingFields: ["email_address_or_phone_number"] }), "verify");
 });
+
+test("successful creation always requests email verification before interpreting other pending requirements", async () => {
+  const { beginEmailRegistration } = await import("../src/sign-up.ts");
+  const calls: string[] = [];
+  const unknownRequirements = { ...pending, missingFields: ["protect_check"], unverifiedFields: [] };
+  const result = await beginEmailRegistration({
+    create: async () => { calls.push("create"); return unknownRequirements; },
+    prepareEmailAddressVerification: async params => { assert.deepEqual(params, { strategy: "email_code" }); calls.push("request-code"); return pending; },
+  }, { emailAddress: "example@example.test", password: "not-a-real-password" }, () => { calls.push("created"); });
+  assert.deepEqual(calls, ["create", "created", "request-code"]);
+  assert.equal(result.codeRequested, true);
+  assert.equal(result.attempt.createdSessionId, null);
+});
+test("a failed code request preserves the created attempt and does not create a second account", async () => {
+  const { beginEmailRegistration } = await import("../src/sign-up.ts");
+  let created = 0; let preserved = false; let requested = 0;
+  await assert.rejects(() => beginEmailRegistration({
+    create: async () => { created++; return pending; },
+    prepareEmailAddressVerification: async () => { requested++; throw new Error("offline"); },
+  }, { emailAddress: "example@example.test", password: "not-a-real-password" }, () => { preserved = true; }), /offline/);
+  assert.equal(created, 1); assert.equal(requested, 1); assert.equal(preserved, true);
+});
+test("a rejected account creation never requests an email", async () => {
+  const { beginEmailRegistration } = await import("../src/sign-up.ts");
+  let requested = false;
+  await assert.rejects(() => beginEmailRegistration({
+    create: async () => { throw new Error("duplicate"); },
+    prepareEmailAddressVerification: async () => { requested = true; return pending; },
+  }, { emailAddress: "example@example.test", password: "not-a-real-password" }, () => {}), /duplicate/);
+  assert.equal(requested, false);
+});
+test("diagnostics contain only field enums and presence flags", async () => {
+  const { signUpDiagnostics } = await import("../src/sign-up.ts");
+  const result = signUpDiagnostics({ ...pending, emailAddress: "private@example.test", createdSessionId: "sess_private", missingFields: ["first_name", "private@example.test"] });
+  assert.deepEqual(result.fields, ["first_name", "email_address"]);
+  assert.ok(!JSON.stringify(result).includes("private"));
+});
+
+test("requesting a code cannot bypass additional requirements during activation", async () => {
+  let activated = false;
+  assert.equal(await activateVerifiedSignUp({ ...pending, status: "complete", createdSessionId: "session_test", unverifiedFields: [], missingFields: ["protect_check"], verifications: { emailAddress: { status: "verified" } } }, async () => { activated = true; }), false);
+  assert.equal(activated, false);
+});
+
+test("pending-email recovery does not require optional password metadata or imply authentication", async () => {
+  const { canResumeEmailRegistration } = await import("../src/sign-up.ts");
+  const attempt = { ...pending, hasPassword: false };
+  assert.ok(canResumeEmailRegistration(attempt));
+  assert.ok(!canResumeEmailRegistration({ ...attempt, missingFields: ["password"] }));
+  assert.ok(!canResumeEmailRegistration({ ...attempt, abandonAt: 1 }, 2));
+  assert.equal(await activateVerifiedSignUp(attempt, async () => { assert.fail("unverified session"); }), false);
+});

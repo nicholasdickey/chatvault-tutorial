@@ -34,8 +34,43 @@ export function describeSignUpError(error: unknown, phase: SignUpPhase) {
     : ["form_code_incorrect", "verification_failed"].includes(code) ? "That verification code was not accepted. Check the code or request a new one."
     : ["verification_expired", "verification_code_expired"].includes(code) ? "That code has expired. Request a new verification code."
     : code === "form_param_format_invalid" ? (phase === "verify" ? "Check the verification code and retry." : "Check your email address and account details.")
-    : phase === "send_code" ? "Could not send a verification code. Use Resend code to try again."
+    : phase === "send_code" ? "We couldn’t confirm your code request. Check your inbox, then retry below if no code arrives."
     : phase === "activate" ? "Your email is verified, but the phone could not finish signing in. Retry, or go back to sign in."
     : "Account setup did not finish. Check your connection and retry. If this continues, report the reference below.";
   return { code, status, message, reference: `signup_${phase}/${code}/${status ?? "no_status"}` };
+}
+
+export interface EmailRegistrationClient {
+  create(params: { emailAddress: string; password: string }): Promise<SignUpAttempt>;
+  prepareEmailAddressVerification(params: { strategy: "email_code" }): Promise<SignUpAttempt>;
+}
+/** Follow the SDK protocol: creation is followed by requesting the code, not by
+ * guessing whether pending requirement metadata means email was already sent. */
+export async function beginEmailRegistration(
+  client: EmailRegistrationClient,
+  params: { emailAddress: string; password: string },
+  created: (attempt: SignUpAttempt) => void,
+) {
+  const attempt = await client.create(params);
+  created(attempt);
+  if (attempt.verifications.emailAddress?.status === "verified") return { attempt, codeRequested: false };
+  const prepared = await client.prepareEmailAddressVerification({ strategy: "email_code" });
+  return { attempt: prepared, codeRequested: true };
+}
+/** Only enums/presence flags are suitable for diagnostics; never identifiers or secrets. */
+export function signUpDiagnostics(attempt: SignUpAttempt) {
+  return {
+    status: /^[a-z_]{1,40}$/.test(attempt.status || "") ? attempt.status : "unknown",
+    fields: [...attempt.missingFields, ...attempt.unverifiedFields].filter(field => /^[a-z_]{1,40}$/.test(field)),
+    hasPassword: attempt.hasPassword,
+    emailPresent: !!attempt.emailAddress,
+    emailVerified: attempt.verifications.emailAddress?.status === "verified",
+    hasSession: !!attempt.createdSessionId,
+  };
+}
+
+/** Display recovery is not session eligibility: let the SDK validate pending
+ * email requests even if optional resource flags have not been populated. */
+export function canResumeEmailRegistration(attempt: SignUpAttempt, now = Date.now()) {
+  return attempt.status === "missing_requirements" && !!attempt.emailAddress && !attempt.missingFields.includes("password") && !(attempt.abandonAt && attempt.abandonAt <= now);
 }
