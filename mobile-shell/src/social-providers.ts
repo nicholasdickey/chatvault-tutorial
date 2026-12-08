@@ -1,7 +1,7 @@
 import { parsePublishableKey } from "@clerk/shared/keys";
 import type { OAuthStrategy } from "@clerk/types";
 
-export interface SocialProvider { strategy: OAuthStrategy; name: string }
+export interface SocialProvider { strategy: OAuthStrategy; name: string; logoUrl?: string }
 
 export function socialProvidersFromEnvironment(value: unknown): SocialProvider[] {
   const social = value && typeof value === "object"
@@ -11,7 +11,14 @@ export function socialProvidersFromEnvironment(value: unknown): SocialProvider[]
     if (!/^oauth_[a-z0-9_]+$/.test(strategy) || !raw || typeof raw !== "object") return [];
     const item = raw as Record<string, unknown>;
     if (item.enabled !== true || item.authenticatable !== true || item.not_selectable === true || item.deprecated === true || typeof item.name !== "string" || !item.name.trim()) return [];
-    return [{ strategy: strategy as OAuthStrategy, name: item.name.trim() }];
+    let logoUrl: string | undefined;
+    if (typeof item.logo_url === "string") {
+      try {
+        const url = new URL(item.logo_url);
+        if (url.protocol === "https:" && !url.username && !url.password) logoUrl = url.href;
+      } catch { /* Keep sign-in available if provider artwork is unavailable. */ }
+    }
+    return [{ strategy: strategy as OAuthStrategy, name: item.name.trim(), ...(logoUrl ? { logoUrl } : {}) }];
   });
 }
 
