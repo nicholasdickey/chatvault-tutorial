@@ -367,7 +367,7 @@ function MobileApp() {
   };
 
   return <View style={styles.screen}><StatusBar barStyle={effectiveTheme === "dark" ? "light-content" : "dark-content"} /><SafeAreaView style={styles.screen}>
-    {!isLoaded ? null : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.text}>{message}</Text> : null}</> : <>
+    {!isLoaded ? null : !isSignedIn || locallySignedOut ? <><SignIn onAuthenticated={() => setLocallySignedOut(false)} />{message ? <Text style={styles.signOutNotice}>{message}</Text> : null}</> : <>
       {sourceUrl && (stage === "handoff" || stage === "content") ? <WebView
         key={`${sessionId}:${attempt}`}
         ref={webview}
@@ -465,6 +465,7 @@ function mobileStyles(theme: ColorTheme) {
   loadingText: { color: dark ? "#94A3B8" : "#64748B", fontSize: 14 },
   title: { color: foreground, fontSize: 28, fontWeight: "700" },
   text: { color: foreground, padding: 8 },
+  signOutNotice: { color: foreground, marginHorizontal: 24, marginTop: 12, marginBottom: 24, lineHeight: 20 },
   input: { backgroundColor: dark ? "#1E293B" : "#F1F5F9", color: foreground, padding: 14, borderRadius: 8 },
   webview: { flex: 1 },
   privacyCover: { ...StyleSheet.absoluteFillObject, backgroundColor: background },
