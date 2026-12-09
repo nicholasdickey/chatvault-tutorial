@@ -138,6 +138,14 @@ export async function resolveDeclaredUserIdWithMerge(
     if (!trusted || trusted === declared) {
         return args;
     }
+    if (process.env.CUSTOMER_DELETION_GUARDS_ENABLED === "1" || process.env.CUSTOMER_DELETION_ENABLED === "1") {
+        const canonicalDeleted = await db.execute(sql`select 1 from chatvault_deleted_identities where user_id = ${trusted} limit 1`);
+        if (canonicalDeleted.length) throw new Error("Vault access has been deleted");
+        const declaredDeleted = await db.execute(sql`select 1 from chatvault_deleted_identities where user_id = ${declared} limit 1`);
+        // A new, verified account may have the same AI-host subject. Start a
+        // fresh vault; never merge an erased identity back into the new one.
+        if (declaredDeleted.length) return { ...args, userId: trusted };
+    }
     await ensureUserMerge(declared, trusted);
     return { ...args, userId: trusted };
 }

@@ -1,0 +1,46 @@
+name: Backend deletion contracts
+on:
+  pull_request:
+    paths: ['chat-vault-part2/**', '.github/workflows/deletion-backend.yml']
+  push:
+    branches: [dev, main]
+    paths: ['chat-vault-part2/**', '.github/workflows/deletion-backend.yml']
+  workflow_dispatch:
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chat-vault-part2
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: deletion_backend
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/deletion_backend
+      DELETION_BACKEND_TESTS: '1'
+      UPSTASH_REDIS_REST_URL: ''
+      UPSTASH_REDIS_REST_TOKEN: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: chat-vault-part2/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm test --runInBand tests/accountDeletion.test.ts tests/userMerge.test.ts
