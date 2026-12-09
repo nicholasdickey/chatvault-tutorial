@@ -31,6 +31,19 @@ function getUserMergeCacheTtlSeconds(): number {
 const STATUS_KEY_PREFIX = "chatvault:job:";
 const STATUS_TTL_SECONDS = 180;
 const EXPORT_TOKEN_KEY_PREFIX = "chatvault:export:v1:";
+const QUEUE_DELETION_FENCE_SCRIPT = `
+if redis.call('EXISTS',KEYS[2])==1 then return 0 end
+if #KEYS>2 and redis.call('EXISTS',KEYS[3])==1 then return 0 end
+redis.call('LPUSH',KEYS[1],ARGV[1])
+return 1`;
+async function enqueueVaultJob(raw:string,identities:string[]){
+    const redis=getRedis();
+    if(process.env.CUSTOMER_DELETION_GUARDS_ENABLED==='1'||process.env.CUSTOMER_DELETION_ENABLED==='1'){
+        const inserted=await redis.eval<[string],number>(QUEUE_DELETION_FENCE_SCRIPT,[CHAT_SAVE_QUEUE,...identities.map(id=>`chatvault:deleted:${id}`)],[raw]);
+        if(inserted!==1)throw new Error("Vault access has been deleted");
+    }else await redis.lpush(CHAT_SAVE_QUEUE,raw);
+}
+
 
 export interface ExportTokenRecord {
     canonicalUserId: string;
@@ -168,7 +181,7 @@ export async function pushChatSaveJob(payload: ChatSaveJobPayload): Promise<stri
         statusKey,
         source: payload.source,
         userId: payload.userId,
-        title: payload.title,
+
         turnsCount: payload.turns?.length ?? "(htmlContent)",
         htmlContentLength: payload.htmlContent?.length,
         payloadSizeBytes: payloadSize,
@@ -176,7 +189,7 @@ export async function pushChatSaveJob(payload: ChatSaveJobPayload): Promise<stri
         hasHtmlContent: "htmlContent" in payload,
         hasTurns: "turns" in payload,
     });
-    await redis.lpush(CHAT_SAVE_QUEUE, payloadJson);
+    await enqueueVaultJob(payloadJson,[payload.userId]);
     await redis.set(statusKey, JSON.stringify({ status: "pending" as const }), { ex: STATUS_TTL_SECONDS });
     console.log("[redis] pushChatSaveJob SUCCESS", {
         jobId: payload.jobId,
@@ -218,7 +231,7 @@ export async function pushUserMergeJob(payload: UserMergeQueuePayload): Promise<
         toUserId: payload.toUserId,
         bytes: payloadJson.length,
     });
-    await redis.lpush(CHAT_SAVE_QUEUE, payloadJson);
+    await enqueueVaultJob(payloadJson,[payload.fromUserId,payload.toUserId]);
     return payload.jobId;
 }
 
