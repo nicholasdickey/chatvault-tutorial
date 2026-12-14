@@ -133,6 +133,14 @@ Set server-only `LIFECYCLE_CONFIG` to a JSON object containing the matching `bin
 
 Isolated tests exercised real pgvector migrations, concurrent writes, stale aliases, replay, conflict handling, recovery after interrupted cleanup, and signed dispatcher-to-service requests with real Redis queue, DLQ and export cleanup. Live HTTPS routing, providers, backup replay, historical coverage, save-worker migration and physical-device acceptance remain open. No real customer deletion or deployment was performed.
 
+## Shared vault decision and production readiness, December 14
+
+Chat Vault has one logical vault per customer across current and historical clients. The storage schema identifies a customer without an application ownership column. Deleting the shared vault removes that customer's saved data and access across the covered routes. It preserves the Agentsyx identity, Creator subscription, unrelated apps and independent copies in external chats. Whole-account deletion remains a separate choice.
+
+The production inventory found 12 current and 13 retired connector IDs associated with six application records. Two Genisent app records can initiate the shared request. Only one connector showed recent activity in the seven-day sample. Activity alone does not establish ownership. Keep the private mapping outside source control and revalidate it against the live route graph before deployment.
+
+The original v1 releases reached production through backend PR #301 and platform PR #1144. Vault migrations 0005–0006 and platform migrations 0171–0172 were applied and verified with no jobs or deletion blocks. The shared-scope extension is a subsequent local change. Read-only checks of both Genisent entry points resolved one operation per synthetic subject. No deletion was dispatched. Pending work includes retention policy approval, trust provisioning, deployment of the shared-scope extension, and controlled device acceptance. Keep public intake and dispatch disabled until reviewed.
+
 ## Implementation stages
 
 ### Stage 0 — freeze and inventory
