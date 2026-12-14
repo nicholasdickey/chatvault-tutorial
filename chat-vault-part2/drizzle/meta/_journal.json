@@ -43,6 +43,13 @@
       "when": 1796848915932,
       "tag": "0005_account_deletion_barrier",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797270000000,
+      "tag": "0006_lifecycle",
+      "breakpoints": true
     }
   ]
 }
