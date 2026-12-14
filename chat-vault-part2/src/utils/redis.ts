@@ -77,7 +77,12 @@ export async function createExportToken(canonicalUserId: string): Promise<{
         createdAt: now.toISOString(),
         expiresAt,
     };
-    await redis.set(exportTokenKey(token), JSON.stringify(record), { ex: ttlSeconds });
+    if (process.env.CUSTOMER_DELETION_GUARDS_ENABLED === "1") {
+        const saved = await redis.eval<[string,string],number>(
+            "if redis.call('EXISTS',KEYS[2])==1 then return 0 end redis.call('SET',KEYS[1],ARGV[1],'EX',ARGV[2]) return 1",
+            [exportTokenKey(token), 'chatvault:deleted:'+canonicalUserId], [JSON.stringify(record), String(ttlSeconds)]);
+        if(saved!==1) throw new Error("Vault access has been deleted");
+    } else await redis.set(exportTokenKey(token), JSON.stringify(record), { ex: ttlSeconds });
     return { token, expiresAt };
 }
 
@@ -131,7 +136,7 @@ export function getRedisConfigStatus(): {
     };
 }
 
-function getRedis(): Redis {
+export function getRedis(): Redis {
     const url = process.env.UPSTASH_REDIS_REST_URL;
     const token = process.env.UPSTASH_REDIS_REST_TOKEN;
     if (!url || !token) {

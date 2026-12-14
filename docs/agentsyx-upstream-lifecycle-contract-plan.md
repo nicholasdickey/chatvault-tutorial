@@ -1,6 +1,6 @@
 # Agentsyx upstream lifecycle contract and deletion migration plan
 
-Created: December 10, 2026. Status: proposed implementation plan, ready for review.
+Created: December 10, 2026. Status: local v1 implementation under test. Production activation remains on hold.
 
 Related release work: [account deletion #277](https://github.com/nicholasdickey/chatvault-tutorial/issues/277), [Phase 1 tracker #273](https://github.com/nicholasdickey/chatvault-tutorial/issues/273), [release roadmap and tracking](https://github.com/nicholasdickey/chatvault-tutorial/issues/273).
 
@@ -123,35 +123,45 @@ Backups, external attachments and provider logs need explicit policies. Restorin
 
 Provider ordering and recovery checkpoints must remain explicit in code. Revoking customer sessions must not remove the service authority needed to finish an accepted job.
 
+## Local implementation, December 14
+
+Both repositories implement the strict v1 validators in `protocol.ts`. Platform migration 0172 fingerprints the binding registry and actual connector graph at enqueue. The worker rechecks the fingerprint before dispatch and saves verified receipts. Shared app-only datasets block pending a disclosure and consent design. Whole-account discovery depends on historical platform records. Review coverage before activation.
+
+Chat Vault migration 0006 adds replay protection and durable job receipts alongside the existing 0005 write barriers. This service serves **one isolated database and Redis namespace per configured data scope**. Do not point multiple unrelated deployments at the same storage. The private handlers live under `/api/lifecycle`, outside MCP. They run synchronously. Repeating a signed start resumes database or Redis cleanup after an interrupted request. A running status alone does not restart work. No background runner or asynchronous 202 is advertised.
+
+Set server-only `LIFECYCLE_CONFIG` to a JSON object containing the matching `binding` from the platform registry, `issuer`, a `keys` map from key ID to Ed25519 public PEM, and a reviewed `backupPolicy` identifier. Use the same policy revision for tombstones, receipts and transient metadata on both sides. Keep `LIFECYCLE_ENABLED` off pending rollout review. The endpoint also requires `CUSTOMER_DELETION_GUARDS_ENABLED=1`. Confirm both queue names and Redis storage match the existing save worker before enabling. The save worker still owns its old save and merge jobs. Do not remove its database access.
+
+Isolated tests exercised real pgvector migrations, concurrent writes, stale aliases, replay, conflict handling, recovery after interrupted cleanup, and signed dispatcher-to-service requests with real Redis queue, DLQ and export cleanup. Live HTTPS routing, providers, backup replay, historical coverage, save-worker migration and physical-device acceptance remain open. No real customer deletion or deployment was performed.
+
 ## Implementation stages
 
 ### Stage 0 — freeze and inventory
 
 - [ ] Verify actual production flags/settings; retain the activation hold. Record whether any new secrets or migrations were applied after the last reported status.
-- [ ] Inventory every product dependency in deletion orchestration: Chat Vault database clients, SQL, aliases, UUID registry, queues, credentials and cross-database migration helper.
-- [ ] Inventory existing Chat Vault save/merge workers and private caches. Those already use shared infrastructure; account for them in late-write guarantees rather than assuming moving the purge function is sufficient.
+- [x] Inventory every product dependency in deletion orchestration: Chat Vault database clients, SQL, aliases, UUID registry, queues, credentials and cross-database migration helper.
+- [x] Inventory existing Chat Vault save/merge workers and private caches. Those already use shared infrastructure; account for them in late-write guarantees rather than assuming moving the purge function is sufficient.
 - [ ] Identify all Phase 1 data scopes and affected Applications; resolve the shared-dataset consent behavior before enabling app-only deletion.
 
 ### Stage 1 — publish executable contract artifacts
 
-- [ ] Add a platform-neutral contract package/spec in the monorepo, with JSON schemas/OpenAPI, version negotiation, state/error definitions and synthetic examples.
+- [x] Add a platform-neutral contract package/spec in the monorepo, with JSON schemas/OpenAPI, version negotiation, state/error definitions and synthetic examples.
 - [ ] Finalize service signing, key rotation, endpoint validation, binding registration and identity namespace rules.
-- [ ] Add a generic fake upstream for conformance tests. It must have no Chat Vault schemas or application UUIDs.
+- [x] Add a generic fake upstream for conformance tests. It must have no Chat Vault schemas or application UUIDs.
 - [ ] Document compatibility: additive fields within v1; unsupported major versions block execution. Pin a negotiated version and binding revision per job.
 
 ### Stage 2 — generic Agentsyx orchestration
 
-- [ ] Replace product-specific preflight/purge calls with describe/preflight/start/status operations against saved bindings.
-- [ ] Persist upstream targets, idempotency keys, job IDs, version/binding revisions and safe results; deduplicate shared datasets.
-- [ ] Preserve deliberate confirmation, fresh verification, receipts, cancellation grace, retry leases and platform-only cleanup/billing/session safeguards.
-- [ ] Treat unsupported upstreams and incomplete outcomes as visible blockers. Keep the public browser deletion entry point and native WebView flow consistent.
-- [ ] Remove the Chat Vault UUID registry and deletion-specific database/SQL imports from platform orchestration. Replace the cross-database helper with independently owned platform/upstream migration paths.
+- [x] Replace product-specific preflight/purge calls with describe/preflight/start/status operations against saved bindings.
+- [x] Persist upstream targets, idempotency keys, job IDs, version/binding revisions and safe results; deduplicate shared datasets.
+- [x] Preserve deliberate confirmation, fresh verification, receipts, cancellation grace, retry leases and platform-only cleanup/billing/session safeguards.
+- [x] Treat unsupported upstreams and incomplete outcomes as visible blockers. Keep the public browser deletion entry point and native WebView flow consistent.
+- [x] Remove the Chat Vault UUID registry and deletion-specific database/SQL imports from platform orchestration. Replace the cross-database helper with independently owned platform/upstream migration paths.
 
 ### Stage 3 — Chat Vault lifecycle implementation
 
-- [ ] Implement the versioned private endpoints and service authorization in the Chat Vault backend repository.
+- [x] Implement the versioned private endpoints and service authorization in the Chat Vault backend repository.
 - [ ] Move Chat Vault purge, alias resolution, deletion tombstones, attachment handling, queue cleanup and verification into upstream-owned modules and migrations. Retain/reuse the backend write barriers from #299 after review.
-- [ ] Choose and document durable execution. Fast transactional operations may finish synchronously; asynchronous acceptance requires an upstream-owned runner or recovery mechanism that survives HTTP function termination. Returning `202` without a runner is not implementation.
+- [x] Choose and document durable execution. Fast transactional operations may finish synchronously; asynchronous acceptance requires an upstream-owned runner or recovery mechanism that survives HTTP function termination. Returning `202` without a runner is not implementation.
 - [ ] Move product-specific save/merge execution to upstream-owned runtime, or define a generic shared-worker dispatch contract that executes no Chat Vault SQL. Stage 0 determines the smallest migration that proves the late-write guarantee. Shared queue hosting alone does not transfer data ownership to Agentsyx.
 - [ ] Migrate queue producers/consumers with one owner and explicit cutover/drain rules; prevent old workers from writing after cutover. Cover failed jobs, retries, caches, attachments and restores.
 - [ ] Return verified results and retention summaries. Keep unsupported attachments/provider operations blocked until implemented.
@@ -163,12 +173,12 @@ Provider ordering and recovery checkpoints must remain explicit in code. Revokin
 - [ ] Test atomic cancellation versus dispatch, changed bindings, shared dataset disclosure/deduplication and multi-upstream partial failure.
 - [ ] Prove late save/merge/queue/DLQ writes and restored backups cannot recreate erased content; preserve another customer, tenant and unrelated app.
 - [ ] Verify lifecycle endpoints cannot be invoked through AI-visible MCP tools or ordinary user credentials.
-- [ ] Verify platform orchestration against the fake upstream with no Chat Vault database URL or product modules loaded. Check the deletion path contains no Chat Vault SQL/UUID registry.
+- [x] Verify platform orchestration against the fake upstream with no Chat Vault database URL or product modules loaded. Check the deletion path contains no Chat Vault SQL/UUID registry.
 - [ ] Verify fresh throwaway accounts end to end on Web/iOS/Android, including platform billing/session/identity effects and user confirmation. Record actual provider/device evidence separately from mock CI.
 
 ### Stage 5 — independent deployment and controlled activation
 
-- [ ] Update/supersede the existing monorepo deletion runbook and its migration helper before giving new activation commands.
+- [x] Update/supersede the existing monorepo deletion runbook and its migration helper before giving new activation commands.
 - [ ] Deploy the upstream capability disabled; apply only its migrations through the upstream deployment path. Deploy compatible generic platform code with intake/processing still off.
 - [ ] Configure the generic binding and service credentials, then verify authenticated discovery and read-only preflight. Confirm database/credential access has the intended ownership boundary.
 - [ ] Apply platform-only migrations independently. Verify any previously applied migration history rather than blindly rerunning or removing it.
@@ -183,4 +193,4 @@ Phase 1 gate: generic Agentsyx orchestration plus a conforming Chat Vault upstre
 
 Phase 2 adds Creator setup UX: verify lifecycle capability and scope while configuring an upstream, show readiness/blockers in Issues, provision service trust and expose recovery without routine terminal work. The Application/upstream choice precedes Web/iOS/Android provisioning, as agreed in the roadmap.
 
-Track implementation/status in #277 and linked platform/backend work items. Keep this document as the design and migration plan; do not duplicate live completion state across multiple checklists. Implementation has not started under this plan merely because the earlier product-specific code is merged.
+Track implementation/status in #277 and linked platform/backend work items. Keep this document as the design and migration plan; do not duplicate live completion state across multiple checklists. See the implementation record above for local progress.

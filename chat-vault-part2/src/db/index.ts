@@ -16,7 +16,7 @@ if (!process.env.DATABASE_URL) {
 
 // Create the connection
 const connectionString = process.env.DATABASE_URL;
-const client = postgres(connectionString, { max: 1 });
+export const client = postgres(connectionString, { max: 1 });
 
 const databaseClientCreatedAt = Date.now();
 let databaseOperationObserved = false;

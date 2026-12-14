@@ -43,4 +43,4 @@ jobs:
           cache-dependency-path: chat-vault-part2/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:migrate
-      - run: pnpm test --runInBand tests/accountDeletion.test.ts tests/userMerge.test.ts
+      - run: pnpm test --runInBand tests/accountDeletion.test.ts tests/userMerge.test.ts tests/vaultBarrier.test.ts tests/lifecycle.test.ts
