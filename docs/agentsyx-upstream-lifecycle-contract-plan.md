@@ -29,7 +29,7 @@ Documentation sequence: review existing behavior and terminology; add the two dr
 
 Documentation validation, December 10: Creator docs production build passed and generated both new pages. The changed-page internal-link check validated 41 links, the synthetic JSON example parsed, and both navigation entries were verified. Documentation was initially prepared locally; publication status is recorded below. The protocol itself remains unimplemented. Existing unrelated documentation edits were preserved.
 
-Documentation publication, December 14: lifecycle-only changes merged through [findexar/docs PR #1](https://github.com/findexar/docs/pull/1), commit `1f192c9ce7cf13710c936c070298cb10dd101a0a`. An isolated production build, 42 internal-link checks, the synthetic JSON example and Vercel preview all passed. Production deployment verification is in progress. This publication does not implement or enable the lifecycle protocol; deletion activation remains on hold.
+Documentation publication, December 14: lifecycle-only changes merged through [findexar/docs PR #1](https://github.com/findexar/docs/pull/1), commit `1f192c9ce7cf13710c936c070298cb10dd101a0a`. An isolated production build, 42 internal-link checks, the synthetic JSON example and Vercel preview all passed. Production deployment `dpl_E5vKyAQufaVtEFSgKDQt1WgVjsgM` is READY; both public reference pages returned HTTP 200 with draft notices and cross-navigation verified. This publication does not implement or enable the lifecycle protocol; deletion activation remains on hold.
 
 ## Responsibility boundary
 
