@@ -57,7 +57,7 @@ Each path covers how to:
 
 We combine two MCP downstream servers while injecting SaaS functionality into a single MCP-UI (skybridge) server.
 
-We turn the app into a SaaS product using **[Findexar](https://findexar.com)**:
+We turn the app into a SaaS product using **[Agentsyx Creator](https://creator.agentsyx.com)**:
 
 - Learn how to set up the creator org in Findexar, configure Stripe and subscription plans, and wire the connectors.
 - Plug into Findexar’s **SaaS‑in‑a‑bottle** capabilities instead of building SaaS infrastructure from scratch.
