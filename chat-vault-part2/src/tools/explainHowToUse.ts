@@ -89,20 +89,17 @@ You can also manually save content using the Chat Vault widget.`;
 
 export const gptHelpText = `# How to Use Chat Vault
 
-Chat Vault is a personal knowledge base that helps you turn saved notes and conversations into distilled, accessible long-term knowledge using AI.
-
-Use Chat Vault to save useful ideas, research, conversations, and insights so they can be searched and retrieved later using natural language.
+The official Chat Vault app gives ChatGPT read-only access to your vault. ChatGPT can search and browse your saved entries, but **ChatGPT cannot save conversations for you**. To save a conversation or note yourself, use the **+** button in the Chat Vault widget.
 
 ## Saving Knowledge
 
 ### Manual Save Using the Widget
-Use the '+' button in the Chat Vault widget to manually save conversations or notes.
 
-1. Copy a conversation, note, or text
-2. Click the '+' button in the Chat Vault widget
-3. Paste the content
-4. Optionally add a title
-5. Click "Save"
+1. Copy the text you want to save.
+2. Close Help and return to the list of saved entries in Chat Vault.
+3. Select the **+** button.
+4. Paste the text and add a title if you like.
+5. Select **Save**.
 
 ## Browsing Your Knowledge
 
