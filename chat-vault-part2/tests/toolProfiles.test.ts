@@ -63,6 +63,8 @@ describe("tool metadata profiles", () => {
     it("omits assistant-driven save instructions from GPT help", () => {
         const result = explainHowToUse({ userId: "reviewer" }, "gpt");
 
+        expect(result.helpText).toContain("ChatGPT cannot save conversations for you");
+        expect(result.helpText).toContain("use the **+** button in the Chat Vault widget");
         expect(result.helpText).toContain("Manual Save Using the Widget");
         expect(result.helpText).toContain("Browsing Your Knowledge");
         expect(result.helpText).toContain("Use the topic filter above your saved entries");
@@ -78,6 +80,7 @@ describe("tool metadata profiles", () => {
     it("preserves assistant-driven save instructions in full-profile help", () => {
         const result = explainHowToUse({ userId: "reviewer" }, "full");
 
+        expect(result.helpText).not.toContain("ChatGPT cannot save conversations for you");
         expect(result.helpText).toContain("Ask the AI Assistant to Save");
         expect(result.helpText).toContain("Paste Content Into the Chat");
         expect(result.helpText).toContain("Save this conversation to Chat Vault");
