@@ -1,3 +1,4 @@
+import { reportBackendFailure } from "./monitoring.js";
 import {
     createServer,
     type IncomingMessage,
@@ -1472,6 +1473,7 @@ export async function handleMcpRequest(
                 errorMessage.includes("invalid") ||
                 errorMessage.includes("does not belong");
 
+            if (!isUserFacingError) await reportBackendFailure("mcp.handler");
             writeJsonRpcResponse(res, id, undefined, {
                 code: -32603,
                 message: isUserFacingError ? errorMessage : "Internal error",

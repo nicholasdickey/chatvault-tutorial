@@ -38,7 +38,11 @@ const config = {
     package: mobile.androidApplicationId,
     adaptiveIcon: { foregroundImage: mobile.adaptiveForeground, backgroundColor: mobile.backgroundColor },
   },
-  plugins: ["expo-secure-store", ["expo-dev-client", { addGeneratedScheme: variant === "development" }], ["expo-splash-screen", {
+  plugins: [
+    ...(process.env.EXPO_PUBLIC_SENTRY_DSN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+      ? [["@sentry/react-native/expo", { organization: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT }]]
+      : []),
+    "expo-secure-store", ["expo-dev-client", { addGeneratedScheme: variant === "development" }], ["expo-splash-screen", {
     image: "./assets/splash-mark.png", backgroundColor: "#0F172A", imageWidth: 224,
     ios: { image: "./assets/splash-lockup.png", imageWidth: 280, dark: { image: "./assets/splash-lockup.png", backgroundColor: "#0F172A" } },
     dark: { image: "./assets/splash-mark.png", backgroundColor: "#0F172A" },

@@ -1,3 +1,4 @@
+import { reportMobileFailure } from "./monitoring";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Button, Image, Keyboard, Linking, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, useColorScheme, Text, TextInput, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
@@ -365,7 +366,7 @@ function MobileApp() {
       if (raw.type === "handoff-error" && raw.origin === location.origin &&
           ((location.origin === config.primaryOrigin && location.path === "/mobile/handoff") ||
            (location.origin === config.startUrl && location.path === "/mobile/complete"))) {
-        trace("webview-handoff-error", location); fail(); return;
+        reportMobileFailure("handoff.failed"); trace("webview-handoff-error", location); fail(); return;
       }
     } catch { /* Ignore malformed bridge data. */ }
     const data = parseBridgeMessage(event.nativeEvent.data, event.nativeEvent.url, handoff, config);
@@ -455,10 +456,10 @@ ${systemThemeScript(systemTheme, config.startUrl)}
           if (decision === "allow") setSourceUrl(target);
           else if (decision === "external") void Linking.openURL(target).catch(() => undefined);
         }}
-        onError={(event) => { trace("webview-load-error", { code: event.nativeEvent.code, ...documentLocation(event.nativeEvent.url) }); fail(); }}
-        onHttpError={(event) => { trace("webview-http-error", { status: event.nativeEvent.statusCode, ...documentLocation(event.nativeEvent.url) }); fail(); }}
-        onContentProcessDidTerminate={() => setAttempt((value) => value + 1)}
-        onRenderProcessGone={() => setAttempt((value) => value + 1)}
+        onError={(event) => { reportMobileFailure("webview.load"); trace("webview-load-error", { code: event.nativeEvent.code, ...documentLocation(event.nativeEvent.url) }); fail(); }}
+        onHttpError={(event) => { if (event.nativeEvent.statusCode >= 500) reportMobileFailure("webview.http"); trace("webview-http-error", { status: event.nativeEvent.statusCode, ...documentLocation(event.nativeEvent.url) }); fail(); }}
+        onContentProcessDidTerminate={() => { reportMobileFailure("webview.terminated"); setAttempt((value) => value + 1); }}
+        onRenderProcessGone={() => { reportMobileFailure("webview.terminated"); setAttempt((value) => value + 1); }}
       /> : null}
       {!foreground && stage === "content" ? <View pointerEvents="auto" accessibilityLabel="Vault hidden while app is inactive" style={styles.privacyCover} /> : null}
       {stage === "error" ? <View style={styles.panel}>

@@ -1,3 +1,4 @@
+import { reportBackendFailure } from "../src/monitoring.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 /**
@@ -27,9 +28,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   const moduleImportStartedAt = Date.now();
-  const mod = await import("../src/server.js");
+  const mod = await import("../src/server.js").catch(async (error) => {
+    await reportBackendFailure("mcp.bootstrap");
+    throw error;
+  });
   const moduleImportMs = Date.now() - moduleImportStartedAt;
-  await mod.handleMcpRequest(req, res);
+  await mod.handleMcpRequest(req, res).catch(async (error) => {
+    await reportBackendFailure("mcp.request");
+    throw error;
+  });
   console.log(JSON.stringify({
     level: "info",
     event: "chatvault.performance.api_request",
