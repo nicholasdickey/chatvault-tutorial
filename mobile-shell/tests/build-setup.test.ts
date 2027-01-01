@@ -66,6 +66,7 @@ describe("cloud build setup", () => {
       await writeFile(resolve(directory, "mobile-config.json"), JSON.stringify(config));
       const env: NodeJS.ProcessEnv = { ...process.env, APP_VARIANT: "production", EXPO_NO_TELEMETRY: "1", EXPO_OFFLINE: "1" };
       delete env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+      delete env.EXPO_PUBLIC_SENTRY_DSN;
       const output = resolve(directory, "resolved-config.json");
       const code = `const load = require('node:module').createRequire(${JSON.stringify(resolve(project, "node_modules/eas-cli/package.json"))}); require('node:fs').writeFileSync(${JSON.stringify(output)}, JSON.stringify(load('@expo/config').getConfig(process.cwd()).exp));`;
       const probe = resolve(directory, "read-config.cjs");
@@ -80,6 +81,20 @@ describe("cloud build setup", () => {
       assert.deepEqual(actual.runtimeVersion, { policy: "fingerprint" });
       assert.equal(actual.updates.checkAutomatically, "ON_LOAD");
       assert.equal(actual.updates.fallbackToCacheTimeout, 0);
+      const sentry = (cfg: typeof actual) => cfg.plugins.find((p: unknown[]) => p[0] === "@sentry/react-native/expo");
+      assert.equal(sentry(actual), undefined);
+      const monitored = spawnSync(process.execPath, ["--no-experimental-strip-types", probe], {
+        cwd: directory, encoding: "utf8",
+        env: { ...env, EXPO_PUBLIC_SENTRY_DSN: "https://public@example.invalid/1",
+          SENTRY_ORG: "example", SENTRY_PROJECT: "mobile", SENTRY_AUTH_TOKEN: "build-secret-fixture" },
+      });
+      assert.equal(monitored.status, 0, monitored.stderr);
+      const resolved = await readFile(output, "utf8");
+      assert.ok(!resolved.includes("build-secret-fixture"));
+      assert.deepEqual(sentry(JSON.parse(resolved))[1].experimental_android, {
+        enableAndroidGradlePlugin: true, uploadNativeSymbols: true, autoUploadNativeSymbols: true,
+        includeNativeSources: false, includeSourceContext: false,
+      });
       const development = spawnSync(process.execPath, ["--no-experimental-strip-types", probe], {
         cwd: directory, env: { ...env, APP_VARIANT: "development" }, encoding: "utf8",
       });

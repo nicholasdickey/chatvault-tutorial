@@ -40,7 +40,17 @@ const config = {
   },
   plugins: [
     ...(process.env.EXPO_PUBLIC_SENTRY_DSN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
-      ? [["@sentry/react-native/expo", { organization: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT }]]
+      ? [["@sentry/react-native/expo", {
+          organization: process.env.SENTRY_ORG,
+          project: process.env.SENTRY_PROJECT,
+          experimental_android: {
+            enableAndroidGradlePlugin: true,
+            uploadNativeSymbols: true,
+            autoUploadNativeSymbols: true,
+            includeNativeSources: false,
+            includeSourceContext: false,
+          },
+        }]]
       : []),
     "expo-secure-store", ["expo-dev-client", { addGeneratedScheme: variant === "development" }], ["expo-splash-screen", {
     image: "./assets/splash-mark.png", backgroundColor: "#0F172A", imageWidth: 224,
