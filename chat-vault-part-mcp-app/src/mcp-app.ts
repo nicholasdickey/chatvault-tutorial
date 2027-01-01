@@ -3,8 +3,11 @@ import "./index.css";
 
 import { app } from "./app-instance.js";
 import { installHostTheme } from "./host-theme.js";
+import { notifyFailure } from "./widget-failure.js";
 
 const theme = installHostTheme(app);
+window.addEventListener("error", (event) => notifyFailure(event.error, window.parent));
+window.addEventListener("unhandledrejection", (event) => notifyFailure(event.reason, window.parent));
 // Connect before mounting tool-calling UI, with theme handlers already active.
 app.connect().then(() => {
   theme.refresh();

@@ -120,3 +120,5 @@ Staging and production keep the existing native identity and backend. Their deve
 For Android testing, install the **staging APK** directly from its EAS build page. It opens without Metro; no Google Play Developer account is needed for this internal install. The development APK is separate and needs Metro for local coding. Test native email/password login, correct saved chats, app switching, closing/reopening, sign-out, and server-side revocation on the physical phone. Android Google sign-in/provider registration and platform-specific failures must be checked separately.
 
 Canonical product branding is **Chat Vault by Genisent**. The next development build uses the prefix **Dev ·** so the development label remains distinguishable when a home-screen name is truncated. Native IDs, project IDs, URLs, schemes, and existing installed-build evidence are unchanged. Display-name/splash corrections are prepared in source for the next native build; the previously delivered November 28 binaries retain their earlier branding.
+
+See [crash reporting and verification](../docs/crash-reporting.md) before building a release candidate.

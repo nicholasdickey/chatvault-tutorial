@@ -1,3 +1,4 @@
+import { notifyFailure } from "../widget-failure.js";
 import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -392,6 +393,7 @@ function App() {
           }
         } catch (err) {
           const errorMessage = err instanceof Error ? err.message : String(err);
+          notifyFailure(err, window.parent);
           addLog("Error calling loadSavedEntries", { error: errorMessage });
           setError(`Failed to load chats: ${errorMessage}`);
         }
@@ -399,6 +401,7 @@ function App() {
         setLoading(false);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
+        notifyFailure(err, window.parent);
         addLog("Error loading chats", { error: errorMessage });
         setError(errorMessage);
         setLoading(false);

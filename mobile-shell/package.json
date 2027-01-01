@@ -27,6 +27,7 @@
     "@clerk/shared": "3.21.2",
     "@clerk/types": "4.80.0",
     "@react-native-cookies/cookies": "6.2.1",
+    "@sentry/react-native": "7.2.0",
     "expo": "54.0.33",
     "expo-auth-session": "~7.0.10",
     "expo-constants": "~18.0.13",
